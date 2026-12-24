@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentScope 2.0.2 技术架构与实现思路</title>
+<style>
+  :root {
+    --bg: #0a0e16;
+    --bg-soft: #101726;
+    --bg-card: #141c2e;
+    --bg-code: #0b1220;
+    --border: #24324a;
+    --text: #e8eef8;
+    --text-2: #a9b6cc;
+    --text-3: #7c8aa3;
+    --accent: #5b9dff;
+    --accent-2: #8b7cff;
+    --accent-3: #2dd4bf;
+    --accent-4: #f472b6;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --ok: #34d399;
+    --radius: 14px;
+    --shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background:
+      radial-gradient(1100px 560px at 8% -12%, rgba(91,157,255,.14), transparent 55%),
+      radial-gradient(900px 520px at 92% 0%, rgba(139,124,255,.12), transparent 50%),
+      radial-gradient(700px 420px at 50% 100%, rgba(45,212,191,.08), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .layout { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+  aside {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    padding: 28px 18px 40px 22px;
+    border-right: 1px solid var(--border);
+    background: rgba(8,12,20,.72);
+    backdrop-filter: blur(10px);
+  }
+  .brand { display: flex; gap: 12px; align-items: center; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .brand-icon {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 13px;
+  }
+  .brand h1 { font-size: 15px; margin: 0; }
+  .brand p { margin: 2px 0 0; color: var(--text-3); font-size: 12px; }
+  .nav-label {
+    margin: 18px 0 8px; font-size: 11px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--text-3); font-weight: 700;
+  }
+  nav a {
+    display: block; padding: 8px 10px; border-radius: 9px;
+    color: var(--text-2); font-size: 13px; line-height: 1.45;
+    border: 1px solid transparent;
+  }
+  nav a:hover {
+    background: rgba(91,157,255,.10); color: var(--text);
+    text-decoration: none; border-color: rgba(91,157,255,.18);
+  }
+  nav a .q { color: var(--accent-3); font-weight: 700; margin-right: 6px; font-size: 12px; }
+
+  main { padding: 42px 48px 90px; max-width: 1000px; width: 100%; margin: 0 auto; }
+
+  .hero {
+    margin-bottom: 34px; padding: 32px 34px; border-radius: 22px;
+    background: linear-gradient(135deg, rgba(91,157,255,.15), rgba(139,124,255,.12) 42%, rgba(45,212,191,.08));
+    border: 1px solid rgba(91,157,255,.22); box-shadow: var(--shadow);
+  }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 12px;
+    color: var(--accent-3); background: rgba(45,212,191,.12);
+    border: 1px solid rgba(45,212,191,.25); padding: 4px 10px;
+    border-radius: 999px; margin-bottom: 14px;
+  }
+  .hero h2 {
+    margin: 0 0 12px; font-size: clamp(26px, 3.2vw, 38px);
+    line-height: 1.25; letter-spacing: -.02em;
+  }
+  .hero p { margin: 0; color: var(--text-2); font-size: 15px; max-width: 72ch; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .chip {
+    font-size: 12px; color: var(--text-2); background: rgba(255,255,255,.04);
+    border: 1px solid var(--border); padding: 6px 11px; border-radius: 999px;
+  }
+  .chip strong { color: var(--text); font-weight: 650; }
+
+  .toc {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px; margin: 0 0 36px;
+  }
+  .toc a {
+    display: block; padding: 14px 16px; border-radius: 14px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    color: var(--text-2); transition: .18s ease;
+  }
+  .toc a:hover {
+    text-decoration: none; border-color: rgba(91,157,255,.35);
+    transform: translateY(-1px); color: var(--text);
+  }
+  .toc .t-title { display: block; color: var(--text); font-weight: 650; margin-bottom: 4px; }
+  .toc .t-sub { font-size: 12px; color: var(--text-3); }
+
+  section.part { margin: 46px 0 18px; }
+  .part-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .part-badge {
+    width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
+    font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  .part-head h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+  .part-desc { color: var(--text-3); margin: 0 0 18px 48px; font-size: 14px; }
+
+  article.card {
+    background: linear-gradient(180deg, rgba(255,255,255,.025), transparent 40%), var(--bg-card);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 24px 26px 22px; margin: 0 0 18px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.18); scroll-margin-top: 24px;
+  }
+  .card-title {
+    display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px;
+  }
+  .q-num {
+    flex: 0 0 auto; min-width: 42px; height: 28px; padding: 0 10px;
+    border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; color: #dbeafe;
+    background: rgba(59,130,246,.18); border: 1px solid rgba(59,130,246,.35);
+  }
+  .card-title h3 { margin: 0; font-size: 18px; line-height: 1.45; letter-spacing: -.01em; }
+  .body > p { margin: 10px 0; color: var(--text-2); }
+  .body strong { color: var(--text); font-weight: 700; }
+  .body em { color: var(--accent-3); font-style: normal; font-weight: 600; }
+
+  .tag {
+    display: inline-flex; align-items: center; font-size: 11px; font-weight: 700;
+    letter-spacing: .04em; padding: 3px 8px; border-radius: 999px;
+    margin: 0 6px 6px 0; border: 1px solid transparent;
+  }
+  .tag.core { background: rgba(59,130,246,.15); color: #93c5fd; border-color: rgba(59,130,246,.3); }
+  .tag.prod { background: rgba(16,185,129,.12); color: #6ee7b7; border-color: rgba(16,185,129,.28); }
+  .tag.risk { background: rgba(248,113,113,.12); color: #fca5a5; border-color: rgba(248,113,113,.28); }
+  .tag.new { background: rgba(244,114,182,.12); color: #f9a8d4; border-color: rgba(244,114,182,.28); }
+
+  .key-point {
+    margin: 14px 0; padding: 14px 16px; border-radius: 12px;
+    background: rgba(91,157,255,.08); border-left: 3px solid var(--accent);
+    color: var(--text-2); font-size: 14.5px;
+  }
+  .key-point.warn { background: rgba(251,191,36,.08); border-left-color: var(--warn); }
+  .key-point.danger { background: rgba(248,113,113,.08); border-left-color: var(--danger); }
+  .key-point.ok { background: rgba(52,211,153,.08); border-left-color: var(--ok); }
+  .key-point .kp-title {
+    display: block; color: var(--text); font-weight: 750; margin-bottom: 4px;
+    font-size: 13px; letter-spacing: .02em;
+  }
+
+  .grid-2 {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0;
+  }
+  .mini-card {
+    background: rgba(255,255,255,.025); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 15px; font-size: 13.5px; color: var(--text-2);
+  }
+  .mini-card h4 { margin: 0 0 8px; font-size: 13px; color: var(--text); }
+  .mini-card ul { margin: 0; padding-left: 18px; }
+  .mini-card li { margin: 4px 0; }
+
+  pre {
+    margin: 12px 0; background: var(--bg-code); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; overflow-x: auto;
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    font-size: 12.5px; line-height: 1.65; color: #c9d7f0;
+  }
+  code {
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    font-size: .92em; background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.06); padding: 1px 6px;
+    border-radius: 6px; color: #d7e5ff;
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+
+  .flow {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 6px;
+  }
+  .flow .step {
+    background: rgba(255,255,255,.04); border: 1px solid var(--border);
+    color: var(--text-2); padding: 8px 12px; border-radius: 10px;
+    font-size: 12.5px; white-space: nowrap;
+  }
+  .flow .arrow { color: var(--text-3); font-size: 14px; opacity: .8; }
+  .flow .step.hot {
+    border-color: rgba(91,157,255,.4); background: rgba(91,157,255,.12);
+    color: var(--text); font-weight: 650;
+  }
+
+  table {
+    width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px;
+    overflow: hidden; border-radius: 12px; border: 1px solid var(--border);
+  }
+  th, td {
+    padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border);
+    vertical-align: top; color: var(--text-2);
+  }
+  th {
+    background: rgba(255,255,255,.04); color: var(--text);
+    font-size: 12px; letter-spacing: .03em;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  .layer-stack { margin: 16px 0; }
+  .layer {
+    display: grid; grid-template-columns: 120px 1fr; gap: 12px;
+    padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px;
+    margin-bottom: 8px; background: rgba(255,255,255,.025);
+  }
+  .layer .lname {
+    font-size: 12px; font-weight: 800; color: var(--text);
+    display: flex; align-items: center;
+  }
+  .layer .ldesc { font-size: 13px; color: var(--text-2); }
+  .layer.sdk { border-left: 3px solid var(--accent); }
+  .layer.svc { border-left: 3px solid var(--accent-2); }
+  .layer.infra { border-left: 3px solid var(--accent-3); }
+
+  .arch-box {
+    margin: 16px 0; padding: 18px; border-radius: 14px;
+    border: 1px solid var(--border); background: rgba(10,14,24,.55);
+  }
+  .arch-title {
+    font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--text-3); margin-bottom: 12px; font-weight: 700;
+  }
+  .arch-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .arch-node {
+    flex: 1 1 120px; min-width: 110px; text-align: center;
+    padding: 10px 8px; border-radius: 10px; font-size: 12px;
+    border: 1px solid var(--border); color: var(--text-2); background: rgba(255,255,255,.03);
+  }
+  .arch-node.core {
+    border-color: rgba(91,157,255,.4); background: rgba(91,157,255,.12); color: var(--text); font-weight: 650;
+  }
+  .arch-node.ok {
+    border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.10); color: var(--text); font-weight: 650;
+  }
+
+  .checklist { margin: 12px 0; padding: 0; list-style: none; }
+  .checklist li {
+    position: relative; padding: 7px 0 7px 28px; color: var(--text-2);
+    border-bottom: 1px dashed rgba(255,255,255,.06);
+  }
+  .checklist li:last-child { border-bottom: none; }
+  .checklist li::before {
+    content: "✓"; position: absolute; left: 4px; top: 8px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(52,211,153,.15); color: var(--ok);
+    font-size: 11px; font-weight: 800; display: grid; place-items: center;
+    border: 1px solid rgba(52,211,153,.3);
+  }
+
+  .metric-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px; margin: 12px 0;
+  }
+  .metric {
+    background: rgba(255,255,255,.03); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px;
+  }
+  .metric .m-label { font-size: 11px; color: var(--text-3); margin-bottom: 4px; }
+  .metric .m-value { font-size: 18px; font-weight: 750; color: var(--text); }
+  .metric .m-note { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+
+  footer {
+    margin-top: 50px; padding-top: 22px; border-top: 1px solid var(--border);
+    color: var(--text-3); font-size: 13px;
+    display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+
+  .src-list {
+    margin: 10px 0 0; padding-left: 18px; color: var(--text-3); font-size: 12.5px;
+  }
+  .src-list li { margin: 4px 0; }
+
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+    aside {
+      position: relative; height: auto;
+      border-right: none; border-bottom: 1px solid var(--border);
+    }
+    main { padding: 28px 18px 60px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .part-desc { margin-left: 0; }
+    .layer { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand">
+      <div class="brand-icon">AS</div>
+      <div>
+        <h1>AgentScope 2.0.2</h1>
+        <p>技术架构与实现思路</p>
+      </div>
+    </div>
+
+    <div class="nav-label">总览</div>
+    <nav>
+      <a href="#overview">阅读地图</a>
+      <a href="#p1">一、定位与设计哲学</a>
+      <a href="#p2">二、总体架构分层</a>
+      <a href="#p3">三、核心抽象与实现</a>
+      <a href="#p4">四、Agent Service 服务架构</a>
+      <a href="#p5">五、2.0.2 版本要点</a>
+      <a href="#p6">六、工程启示与取舍</a>
+    </nav>
+
+    <div class="nav-label">一、定位与哲学</div>
+    <nav>
+      <a href="#s1"><span class="q">S1</span>AgentScope 2.0 是什么</a>
+      <a href="#s2"><span class="q">S2</span>四大设计目标</a>
+      <a href="#s3"><span class="q">S3</span>与 1.0 的断裂式演进</a>
+    </nav>
+
+    <div class="nav-label">二、总体架构</div>
+    <nav>
+      <a href="#s4"><span class="q">S4</span>SDK + Service 双层结构</a>
+      <a href="#s5"><span class="q">S5</span>模块地图</a>
+    </nav>
+
+    <div class="nav-label">三、核心抽象</div>
+    <nav>
+      <a href="#s6"><span class="q">S6</span>Agent：无状态 ReAct 引擎</a>
+      <a href="#s7"><span class="q">S7</span>Message / Event 双视图</a>
+      <a href="#s8"><span class="q">S8</span>Toolkit / 工具体系</a>
+      <a href="#s9"><span class="q">S9</span>Context 压缩与卸载</a>
+      <a href="#s10"><span class="q">S10</span>Middleware 洋葱模型</a>
+      <a href="#s11"><span class="q">S11</span>权限 / HITL / Workspace</a>
+    </nav>
+
+    <div class="nav-label">四、服务架构</div>
+    <nav>
+      <a href="#s12"><span class="q">S12</span>资源模型与生命周期</a>
+      <a href="#s13"><span class="q">S13</span>MessageBus 与唤醒机制</a>
+      <a href="#s14"><span class="q">S14</span>可插拔扩展点</a>
+    </nav>
+
+    <div class="nav-label">五、2.0.2 要点</div>
+    <nav>
+      <a href="#s15"><span class="q">S15</span>版本变更解读</a>
+      <a href="#s16"><span class="q">S16</span>能力演进路径</a>
+    </nav>
+
+    <div class="nav-label">六、工程启示</div>
+    <nav>
+      <a href="#s17"><span class="q">S17</span>设计模式提炼</a>
+      <a href="#s18"><span class="q">S18</span>取舍与边界</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hero" id="overview">
+      <div class="kicker">◆ Architecture Deep Dive · AgentScope 2.0.2</div>
+      <h2>AgentScope 2.0.2：<br>面向生产的多智能体框架架构解析</h2>
+      <p>
+        本文基于官方 README、v2.0.2 Release Notes 与 docs.agentscope.io（2.0.2 中文文档）
+        梳理其<strong>技术架构与实现思路</strong>：从设计哲学、SDK 抽象层、Agent Service 服务层，
+        到消息/事件双视图、中间件洋葱模型、权限与沙箱，最后提炼可复用的工程模式与取舍边界。
+      </p>
+      <div class="meta-row">
+        <span class="chip">版本聚焦 <strong>v2.0.2</strong></span>
+        <span class="chip">仓库 <strong>agentscope-ai/agentscope</strong></span>
+        <span class="chip">协议 <strong>Apache-2.0</strong></span>
+        <span class="chip">文档依据 <strong>官方 Docs + Release</strong></span>
+      </div>
+    </div>
+
+    <div class="toc">
+      <a href="#p1"><span class="t-title">一、定位与设计哲学</span><span class="t-sub">生产可用、模型能力优先、四大目标</span></a>
+      <a href="#p2"><span class="t-title">二、总体架构分层</span><span class="t-sub">SDK 构建块 + Agent Service 全栈服务</span></a>
+      <a href="#p3"><span class="t-title">三、核心抽象与实现</span><span class="t-sub">Agent / Msg-Event / Toolkit / Context / Middleware</span></a>
+      <a href="#p4"><span class="t-title">四、服务架构</span><span class="t-sub">多租户资源模型、MessageBus、扩展点</span></a>
+      <a href="#p5"><span class="t-title">五、2.0.2 版本要点</span><span class="t-sub">变更解读与能力落点</span></a>
+      <a href="#p6"><span class="t-title">六、工程启示</span><span class="t-sub">设计模式、取舍边界、可借鉴点</span></a>
+    </div>
+
+    <!-- ===== PART 1 ===== -->
+    <section class="part" id="p1">
+      <div class="part-head"><div class="part-badge">1</div><h2>定位与设计哲学</h2></div>
+      <p class="part-desc">先看它把自己定位成什么，再看代码为什么长这样。</p>
+
+      <article class="card" id="s1">
+        <div class="card-title"><span class="q-num">S1</span><h3>AgentScope 2.0 是什么</h3></div>
+        <div class="body">
+          <p>
+            官方对 AgentScope 2.0 的定位是：
+            <strong>production-ready、easy-to-use 的智能体框架</strong>，
+            核心抽象随模型能力演进而“保持克制”——
+            <em>leveraging the models' reasoning and tool use abilities rather than constraining them with strict prompts and opinionated orchestrations</em>。
+          </p>
+          <p>
+            也就是说：它不是又一个“更复杂的编排 DSL”，而是一层
+            <strong>薄而稳的运行时基础设施</strong>：把工具、上下文、权限、事件、状态、沙箱、多租户服务
+            做成可组合积木，把“怎么想、怎么调工具”更多留给模型本身。
+          </p>
+          <div class="key-point">
+            <span class="kp-title">一句话概括</span>
+            AgentScope 2.0 = <strong>SDK 级 Agent 运行时</strong>（ReAct / Toolkit / Context / Middleware）
+            + <strong>Service 级部署壳</strong>（多租户 / 会话 / 消息总线 / 工作区 / 调度）。
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="s2">
+        <div class="card-title"><span class="q-num">S2</span><h3>四大设计目标：Secure / Efficient / Flexible / Complete</h3></div>
+        <div class="body">
+          <div class="metric-row">
+            <div class="metric">
+              <div class="m-label">Secure</div>
+              <div class="m-value">三层防护</div>
+              <div class="m-note">工具自检 · HITL 权限 · 沙箱隔离</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Efficient</div>
+              <div class="m-value">智能编排</div>
+              <div class="m-note">并发 / 串行按工具属性决策</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Flexible</div>
+              <div class="m-value">非侵入扩展</div>
+              <div class="m-note">Agent / Tool Middleware</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Complete</div>
+              <div class="m-value">全栈覆盖</div>
+              <div class="m-note">SDK · Web UI · 服务 · 分布式</div>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>目标</th><th>落地机制</th><th>架构含义</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>Secure</td>
+                <td>工具内置检查、Permission System / HITL、Workspace 沙箱（Local / Docker / E2B / K8s 等）</td>
+                <td>把“能不能执行”从模型决策中剥离到可审计门禁</td>
+              </tr>
+              <tr>
+                <td>Efficient</td>
+                <td>按工具属性选择并发或串行执行；上下文压缩与工具结果卸载</td>
+                <td>运行时调度替代固定编排，降低 token 与等待成本</td>
+              </tr>
+              <tr>
+                <td>Flexible</td>
+                <td>Middleware hook（reply / reasoning / acting / model_call / compress / system_prompt）</td>
+                <td>业务横切能力不写进 Agent 核心</td>
+              </tr>
+              <tr>
+                <td>Complete</td>
+                <td>SDK + Agent Service + Web UI + 持久化 + 调度 + Channel/RAG/MCP Hub</td>
+                <td>开发态与生产态共用同一套抽象</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card" id="s3">
+        <div class="card-title"><span class="q-num">S3</span><h3>与 1.0 的断裂式演进</h3></div>
+        <div class="body">
+          <p>
+            官方明确 <strong>2.0 is a breaking change from 1.0</strong>。1.0 论文更偏
+            “developer-centric multi-agent platform / flexible multi-agent platform”；
+            2.0 则把重心压到<strong>生产运行时与服务化</strong>。
+          </p>
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>1.0 时代常见形态</h4>
+              <ul>
+                <li>以 Msg / ReActAgent / Pipeline 为中心</li>
+                <li>多智能体协作与内存组件并重</li>
+                <li>部署与服务层相对外围</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>2.0 关键转向</h4>
+              <ul>
+                <li>Agent 成为“无状态 ReAct 引擎”</li>
+                <li>State 独立为可序列化 AgentState</li>
+                <li>Event 与 Msg 双视图，前端流式一等公民</li>
+                <li>Service 层（多租户/会话/总线）成为一等能力</li>
+              </ul>
+            </div>
+          </div>
+          <div class="key-point warn">
+            <span class="kp-title">理解成本提示</span>
+            如果带着 1.0 的 Pipeline/MsgHub 思维直接读 2.0，会误判很多设计。
+            2.0 更接近“Agent Runtime + App Server”，而不是“剧本式多智能体框架”。
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===== PART 2 ===== -->
+    <section class="part" id="p2">
+      <div class="part-head"><div class="part-badge">2</div><h2>总体架构分层</h2></div>
+      <p class="part-desc">SDK 负责“怎么跑一个 Agent”，Service 负责“怎么把 Agent 变成产品”。</p>
+
+      <article class="card" id="s4">
+        <div class="card-title"><span class="q-num">S4</span><h3>SDK + Service 双层结构</h3></div>
+        <div class="body">
+          <div class="layer-stack">
+            <div class="layer sdk">
+              <div class="lname">SDK 层</div>
+              <div class="ldesc">
+                <strong>Agent / ReAct / Toolkit / Model / Context / Event / Permission / Middleware / Memory / Workspace</strong>
+                —— 在进程内组装可运行智能体；接口是 <code>reply()</code> 与 <code>reply_stream()</code>。
+              </div>
+            </div>
+            <div class="layer svc">
+              <div class="lname">Service 层</div>
+              <div class="ldesc">
+                <strong>FastAPI Agent Service</strong>：多租户、多会话、REST + SSE、
+                调度、后台任务卸载、Channel / RAG / MCP & Skill Hub、资源分享。
+              </div>
+            </div>
+            <div class="layer infra">
+              <div class="lname">基础设施</div>
+              <div class="ldesc">
+                <strong>Redis（Storage + MessageBus）</strong>、Workspace 后端
+                （Local / Docker / E2B / OpenSandbox / Daytona / K8s…）、模型供应商
+                （OpenAI / Anthropic / Gemini / DashScope / DeepSeek / Moonshot / Volcengine / xAI / Ollama…）。
+              </div>
+            </div>
+          </div>
+
+          <div class="arch-box">
+            <div class="arch-title">运行时控制流（一次 reply）</div>
+            <div class="arch-row">
+              <div class="arch-node">User / Channel / Schedule</div>
+              <div class="arch-node">ChatService</div>
+              <div class="arch-node core">Agent.reply / reply_stream</div>
+              <div class="arch-node">ChatModel</div>
+            </div>
+            <div class="arch-row">
+              <div class="arch-node">Toolkit / MCP / Skill</div>
+              <div class="arch-node">Permission + HITL</div>
+              <div class="arch-node">Workspace / Sandbox</div>
+              <div class="arch-node ok">AgentEvent 流</div>
+            </div>
+          </div>
+
+          <p>
+            关键点在于：<strong>Service 不重新实现 Agent 语义</strong>，而是组装 Agent、
+            管状态与资源，并把事件流扇出给前端。开发 SDK 写的 Agent 代码可以“不重写即承接生产流量”。
+          </p>
+        </div>
+      </article>
+
+      <article class="card" id="s5">
+        <div class="card-title"><span class="q-num">S5</span><h3>模块地图（Building Blocks）</h3></div>
+        <div class="body">
+          <table>
+            <thead><tr><th>模块</th><th>职责</th><th>实现思路要点</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Message & Event</strong></td><td>通信单元 + 流式单元</td><td>Msg 为完整轮次；Event 为增量；事件流可重建 Msg</td></tr>
+              <tr><td><strong>Agent</strong></td><td>无状态 ReAct 引擎</td><td>循环、工具编排、HITL 暂停/恢复、状态外置</td></tr>
+              <tr><td><strong>Model</strong></td><td>多供应商 LLM/Embedding/TTS</td><td>ChatModelBase + Credential + ModelCard</td></tr>
+              <tr><td><strong>Context</strong></td><td>工作记忆管理</td><td>压缩、卸载、环境感知、注入</td></tr>
+              <tr><td><strong>Tool</strong></td><td>工具装配与执行</td><td>Python 函数 / MCP / Skill / 元工具</td></tr>
+              <tr><td><strong>Permission</strong></td><td>执行门禁</td><td>工具自检 + 规则引擎 + 人工确认</td></tr>
+              <tr><td><strong>Middleware</strong></td><td>横切扩展</td><td>Onion hook + Transformer + tool source</td></tr>
+              <tr><td><strong>Workspace</strong></td><td>隔离执行环境</td><td>多后端、多粒度隔离、TTL 缓存</td></tr>
+              <tr><td><strong>Pipeline / Team</strong></td><td>多智能体协作</td><td>Goal / Team 流水线；Leader-worker</td></tr>
+              <tr><td><strong>Agent Service</strong></td><td>生产部署壳</td><td>资源模型 + MessageBus + 扩展边界</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===== PART 3 ===== -->
+    <section class="part" id="p3">
+      <div class="part-head"><div class="part-badge">3</div><h2>核心抽象与实现</h2></div>
+      <p class="part-desc">这章是理解 2.0.2 实现思路的主干：状态外置、双视图消息、可插拔横切能力。</p>
+
+      <article class="card" id="s6">
+        <div class="card-title"><span class="q-num">S6</span><h3>Agent：无状态 ReAct 引擎</h3></div>
+        <div class="body">
+          <p>
+            官方定义：Agent 是<strong>无状态的推理-行动循环引擎</strong>，
+            统一整合模型、工具、权限、HITL、上下文、中间件、状态与事件。
+          </p>
+
+          <div class="flow">
+            <span class="step hot">inputs</span><span class="arrow">→</span>
+            <span class="step">compress_context</span><span class="arrow">→</span>
+            <span class="step hot">reasoning</span><span class="arrow">→</span>
+            <span class="step hot">acting</span><span class="arrow">→</span>
+            <span class="step">observe results</span><span class="arrow">→</span>
+            <span class="step">loop / finish</span><span class="arrow">→</span>
+            <span class="step">final Msg + Events</span>
+          </div>
+
+          <table>
+            <thead><tr><th>接口</th><th>作用</th><th>设计意图</th></tr></thead>
+            <tbody>
+              <tr><td><code>reply(inputs)</code></td><td>跑完整 ReAct，返回最终 Msg</td><td>编程式消费</td></tr>
+              <tr><td><code>reply_stream(inputs)</code></td><td>同逻辑，产出 AgentEvent 流</td><td>UI 流式 / HITL 检测</td></tr>
+              <tr><td><code>observe(msgs)</code></td><td>只写上下文不推理</td><td>多智能体观察注入</td></tr>
+              <tr><td><code>compress_context()</code></td><td>按阈值压缩/卸载</td><td>长任务稳定性</td></tr>
+            </tbody>
+          </table>
+
+          <div class="key-point">
+            <span class="kp-title">核心实现思路：状态外置</span>
+            Agent 本身尽量无状态；可恢复状态放在 <code>AgentState</code>（Pydantic）：
+            上下文、压缩摘要、权限规则、工具状态、当前 reply 位置。
+            这使得序列化到 Redis / 任意后端即可跨进程恢复。
+          </div>
+
+          <pre><code>agent = Agent(
+    name="Friday",
+    system_prompt="You're a helpful assistant named Friday.",
+    model=DashScopeChatModel(...),
+    toolkit=Toolkit(tools=[Bash(), Read(), Write(), Edit(), ...]),
+    middlewares=[TracingMiddleware()],
+    state=loaded_state,          # 可从 SessionRecord 恢复
+    context_config=ContextConfig(trigger_ratio=0.6, reserve_ratio=0.2),
+    react_config=ReActConfig(max_iters=..., ...),
+)
+
+result = await agent.reply(UserMsg("user", "帮我修这个 bug"))
+# 或
+async for event in agent.reply_stream(msg):
+    ...</code></pre>
+
+          <p>
+            <strong>HITL 暂停/恢复</strong>是 Agent 协议的一部分，而不是外挂：
+            权限返回 ASK 时发出 <code>RequireUserConfirmEvent</code>；
+            外部执行工具发出 <code>RequireExternalExecutionEvent</code>；
+            恢复时把 <code>UserConfirmResultEvent</code> / <code>ExternalExecutionResultEvent</code>
+            重新传入 <code>reply()</code>。inputs 还支持 <code>None</code>（从当前状态继续）。
+          </p>
+        </div>
+      </article>
+
+      <article class="card" id="s7">
+        <div class="card-title"><span class="q-num">S7</span><h3>Message / Event 双视图：流式与持久化的统一</h3></div>
+        <div class="body">
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>Msg（消息）</h4>
+              <ul>
+                <li>对话轮次的基本单元</li>
+                <li>有序类型化 ContentBlock 列表</li>
+                <li>角色约束构造时强制</li>
+                <li>用于上下文与智能体间通信</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>AgentEvent（事件）</h4>
+              <ul>
+                <li>增量进度（token / 工具片段 / 权限请求）</li>
+                <li>start → delta → end 生命周期</li>
+                <li><code>reply_id</code> / <code>block_id</code> / <code>tool_call_id</code> 关联</li>
+                <li>驱动实时 UI 与 HITL</li>
+              </ul>
+            </div>
+          </div>
+
+          <table>
+            <thead><tr><th>ContentBlock</th><th>说明</th><th>允许角色</th></tr></thead>
+            <tbody>
+              <tr><td>TextBlock</td><td>纯文本</td><td>user / assistant / system</td></tr>
+              <tr><td>DataBlock</td><td>图片、音频等二进制</td><td>user / assistant</td></tr>
+              <tr><td>ThinkingBlock</td><td>思维链</td><td>assistant</td></tr>
+              <tr><td>ToolCallBlock</td><td>工具调用与状态</td><td>assistant</td></tr>
+              <tr><td>ToolResultBlock</td><td>工具结果</td><td>assistant</td></tr>
+              <tr><td>HintBlock</td><td>带外提示（调度/团队/后台任务）</td><td>assistant</td></tr>
+            </tbody>
+          </table>
+
+          <div class="key-point ok">
+            <span class="kp-title">最关键的不变量</span>
+            一次 <code>reply</code> 产生的事件序列最终汇聚成<strong>恰好一条 assistant Msg</strong>；
+            反过来，<code>append_event()</code> 可以从事件流完整重建消息。
+            这让“前端渲染”“持久化”“断线重放”“后端审计”共用同一数据语义。
+          </div>
+
+          <pre><code>msg = None
+async for event in agent.reply_stream(user_msg):
+    if isinstance(event, ReplyStartEvent):
+        msg = AssistantMsg(name=event.name, content=[], id=event.reply_id)
+    else:
+        msg.append_event(event)   # 增量重建完整消息</code></pre>
+
+          <p>
+            TypeScript 侧还提供 <code>@agentscope-ai/agentscope</code> 的
+            <code>appendEvent</code> API，前后端共享同一重建协议。
+            这是典型的 <strong>Event Sourcing 思路</strong>：事件是真相源，消息是投影。
+          </p>
+        </div>
+      </article>
+
+      <article class="card" id="s8">
+        <div class="card-title"><span class="q-num">S8</span><h3>Toolkit：工具、MCP、Skill 的统一装配</h3></div>
+        <div class="body">
+          <p>
+            Toolkit 是<strong>智能体自管理的工具系统</strong>，统一接入：
+            Python 函数/类工具、MCP Server、Markdown Skill，以及内置编码工具
+            （shell / file edit / search）与任务/计划工具。
+          </p>
+          <ul class="checklist">
+            <li><strong>元工具（manage-tools）</strong>：运行时自主激活/停用工具组，缓解工具过多导致的误选。</li>
+            <li><strong>执行策略可控</strong>：工具可声明并发/串行、超时、是否外部执行。</li>
+            <li><strong>Schema 稳定</strong>：MCP 工具按名称排序，保证 schema 稳定（2.0.x 持续修复项）。</li>
+            <li><strong>与 Workspace 联动</strong>：工具在隔离工作区中执行，文件与 shell 落盘受隔离策略约束。</li>
+          </ul>
+          <div class="key-point warn">
+            <span class="kp-title">实现取向</span>
+            不是“把所有工具塞进 system prompt”，而是
+            <strong>分组 + 按需装载 + 元工具自管理</strong>。
+            这与前文 Agent 工程题 Q8 的“工具治理”完全同构。
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="s9">
+        <div class="card-title"><span class="q-num">S9</span><h3>Context：压缩、卸载与环境感知</h3></div>
+        <div class="body">
+          <p>
+            Context 不是“聊天记录数组”，而是<strong>工作记忆管理子系统</strong>：
+            在 token 超阈值时压缩，在工具结果过长时卸载，并可注入系统提示 / RAG / 长期记忆。
+          </p>
+          <table>
+            <thead><tr><th>能力</th><th>机制</th><th>目的</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>自动压缩</td>
+                <td>当 token > <code>trigger_ratio × context_length</code> 时摘要旧消息</td>
+                <td>维持可推理窗口</td>
+              </tr>
+              <tr>
+                <td>工具结果卸载</td>
+                <td>超过 <code>tool_result_limit</code> 截断；Offloader 落盘并回传路径引用</td>
+                <td>细节可回查、不占常驻上下文</td>
+              </tr>
+              <tr>
+                <td>环境感知</td>
+                <td>注入时间、任务、上下文用量、工具报错等变化</td>
+                <td>让模型意识到预算与环境状态</td>
+              </tr>
+              <tr>
+                <td>记忆后端</td>
+                <td>可切换 ReMe / Mem0 等</td>
+                <td>长期记忆不绑死单一实现</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="key-point danger">
+            <span class="kp-title">边界条件</span>
+            若系统提示本身超过压缩阈值，<code>compress_context()</code> 会直接抛
+            <code>RuntimeError</code>——框架明确拒绝“系统提示无限膨胀”的反模式。
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="s10">
+        <div class="card-title"><span class="q-num">S10</span><h3>Middleware：洋葱模型横切扩展</h3></div>
+        <div class="body">
+          <p>
+            2.0 的可扩展性核心是 <strong>Agent Middleware</strong>：
+            不改 Agent / Model 源码，在关键 hook 注入日志、追踪、改写、访问控制。
+          </p>
+
+          <div class="arch-box">
+            <div class="arch-title">Hook 嵌套关系</div>
+            <div class="arch-row"><div class="arch-node core">on_reply</div><div class="arch-node">ReAct loop</div><div class="arch-node">on_compress_context</div></div>
+            <div class="arch-row"><div class="arch-node core">on_reasoning</div><div class="arch-node">on_system_prompt</div><div class="arch-node core">on_model_call</div></div>
+            <div class="arch-row"><div class="arch-node">on_acting（每次工具调用）</div><div class="arch-node">list_tools（可选工具源）</div></div>
+          </div>
+
+          <table>
+            <thead><tr><th>Hook</th><th>类型</th><th>典型用途</th></tr></thead>
+            <tbody>
+              <tr><td>on_reply</td><td>Onion</td><td>全链路审计、耗时、HITL 观察</td></tr>
+              <tr><td>on_reasoning</td><td>Onion</td><td>输入改写、选择器、策略注入</td></tr>
+              <tr><td>on_acting</td><td>Onion</td><td>工具调用审计、参数消毒</td></tr>
+              <tr><td>on_model_call</td><td>Onion</td><td>模型路由、重试、计费、OTel span</td></tr>
+              <tr><td>on_compress_context</td><td>Onion</td><td>自定义压缩策略</td></tr>
+              <tr><td>on_system_prompt</td><td>Transformer</td><td>提示词流水线变换</td></tr>
+              <tr><td>list_tools</td><td>Tool source</td><td>动态贡献工具（非自动调用）</td></tr>
+            </tbody>
+          </table>
+
+          <p>
+            内置 <code>TracingMiddleware</code>（OpenTelemetry）、<code>TTSMiddleware</code> 等即按此模型实现。
+            Service 层还有另一层 <strong>ASGI Middleware</strong>（协议适配、CORS、鉴权），
+            与 Agent Middleware 职责分离。
+          </p>
+          <div class="key-point">
+            <span class="kp-title">设计价值</span>
+            把“可观测性、协议、租户策略、审计”从核心循环中拆出去，
+            框架本体保持稳定，业务能力通过 hook 组合生长——这是 2.0 “Flexible” 的真正落点。
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="s11">
+        <div class="card-title"><span class="q-num">S11</span><h3>权限系统、HITL 与 Workspace 沙箱</h3></div>
+        <div class="body">
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>三层安全（Secure）</h4>
+              <ul>
+                <li><strong>工具自检</strong>：运行时对自身输入做安全分析</li>
+                <li><strong>权限 + HITL</strong>：规则引擎 + 确认卡片 + 建议规则沉淀</li>
+                <li><strong>沙箱隔离</strong>：工具/代码在隔离环境执行</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>Workspace 正交维度</h4>
+              <ul>
+                <li>后端：Local / Docker / E2B / Bubblewrap / K8s…</li>
+                <li>隔离键：user / agent / session 可插拔</li>
+                <li>TTL 缓存淘汰空闲工作区</li>
+              </ul>
+            </div>
+          </div>
+          <p>
+            HITL 的恢复协议很关键：用户确认可<strong>修改工具参数、接受建议规则</strong>；
+            规则写回权限引擎后，后续同类调用可自动放行。
+            这实现了“从人工确认中学习策略”，而不是每次都弹窗。
+          </p>
+          <div class="key-point ok">
+            <span class="kp-title">与前文工程题的对应</span>
+            这套设计直接回答了 Q16（何时转人工）与 Q17（如何拦截错误操作）：
+            门禁在执行前、可撤销与可审计、规则可沉淀、外部执行可回填。
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===== PART 4 ===== -->
+    <section class="part" id="p4">
+      <div class="part-head"><div class="part-badge">4</div><h2>Agent Service 服务架构</h2></div>
+      <p class="part-desc">把 Agent 变成多租户 HTTP 服务时，资源模型与消息总线是骨架。</p>
+
+      <article class="card" id="s12">
+        <div class="card-title"><span class="q-num">S12</span><h3>资源模型与生命周期</h3></div>
+        <div class="body">
+          <p>
+            服务把操作归属到请求解析出的 <code>user_id</code>，其下管理七类资源：
+            六类持久化资源 + 一类运行时消息总线。
+          </p>
+          <table>
+            <thead><tr><th>资源</th><th>说明</th><th>关键语义</th></tr></thead>
+            <tbody>
+              <tr><td>User</td><td>不透明租户标识</td><td>框架不自带用户系统，鉴权可替换</td></tr>
+              <tr><td>Credential</td><td>模型 provider 连接配置</td><td>可复用；schema 驱动前端表单</td></tr>
+              <tr><td>Agent</td><td>展示名 / system prompt / 运行配置</td><td><strong>可复用模板</strong>，身份属于 Agent</td></tr>
+              <tr><td>Workspace</td><td>工作目录 / MCP / Skill / 卸载上下文</td><td>隔离策略可插拔</td></tr>
+              <tr><td>Session</td><td>进行中的会话与状态</td><td><strong>运行时状态承载单位</strong></td></tr>
+              <tr><td>Schedule</td><td>Cron 触发</td><td>有状态/无状态会话；重启可恢复</td></tr>
+              <tr><td>MessageBus</td><td>会话锁 / 回放日志 / 收件箱 / 唤醒</td><td>跨进程事件投递的关键</td></tr>
+            </tbody>
+          </table>
+
+          <div class="key-point">
+            <span class="kp-title">形态记忆</span>
+            <strong>Agent 是模板，Session 是状态，MessageBus 是唤醒桥。</strong>
+            外部事件（调度、队友、后台工具）不直接改 Agent，而是经收件箱 + 唤醒进入会话。
+          </div>
+
+          <div class="flow">
+            <span class="step">POST /agent</span><span class="arrow">→</span>
+            <span class="step">Credential</span><span class="arrow">→</span>
+            <span class="step">POST /sessions</span><span class="arrow">→</span>
+            <span class="step">MCP / Skill</span><span class="arrow">→</span>
+            <span class="step hot">POST /chat</span><span class="arrow">→</span>
+            <span class="step">SSE /sessions/{id}/stream</span>
+          </div>
+
+          <p>
+            <code>POST /chat</code> 立即返回 <code>{"status":"started"}</code>，
+            真正的执行通过按会话 SSE 流异步投递；支持多订阅者与缓冲回放（断线/多 tab 同步）。
+          </p>
+        </div>
+      </article>
+
+      <article class="card" id="s13">
+        <div class="card-title"><span class="q-num">S13</span><h3>MessageBus 与唤醒机制：解耦“触发”与“执行”</h3></div>
+        <div class="body">
+          <p>
+            2.0.2 文档把 MessageBus 列为 <strong>create_app 必填</strong>组件——
+            因为所有把事件投递到前端的路径（chat、schedule、team、后台工具完成）都经由它。
+          </p>
+
+          <div class="arch-box">
+            <div class="arch-title">运行时组件</div>
+            <div class="arch-row">
+              <div class="arch-node core">MessageBus</div>
+              <div class="arch-node">WakeupDispatcher</div>
+              <div class="arch-node">ChatService</div>
+            </div>
+            <div class="arch-row">
+              <div class="arch-node">SchedulerManager</div>
+              <div class="arch-node">BackgroundTaskManager</div>
+              <div class="arch-node">WorkspaceManager</div>
+            </div>
+          </div>
+
+          <table>
+            <thead><tr><th>组件</th><th>职责</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>MessageBus</td>
+                <td>会话锁 + 回放日志、收件箱队列、唤醒信号；多 worker 共享同一逻辑服务</td>
+              </tr>
+              <tr>
+                <td>WakeupDispatcher</td>
+                <td>每进程一个，订阅唤醒信号，驱动 ChatService.run 处理目标会话</td>
+              </tr>
+              <tr>
+                <td>SchedulerManager</td>
+                <td>APScheduler cron；触发时推 HintBlock 到收件箱并入队唤醒，<strong>不直接调用 ChatService</strong></td>
+              </tr>
+              <tr>
+                <td>ToolOffloadMiddleware</td>
+                <td>长耗时工具转入后台 watcher；完成后结果 + 唤醒回投收件箱</td>
+              </tr>
+              <tr>
+                <td>InboxMiddleware</td>
+                <td>hint 注入唯一所有者：每步推理前清空收件箱并 yield HintBlockEvent</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="key-point ok">
+            <span class="kp-title">架构精妙处</span>
+            “调度触发 / 团队消息 / 后台工具完成”统一收敛为
+            <strong>HintBlock + 收件箱 + 唤醒</strong>一条路径，
+            避免多入口改写会话状态，也天然支持多进程部署。
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="s14">
+        <div class="card-title"><span class="q-num">S14</span><h3>可插拔扩展点：边界开放、核心收敛</h3></div>
+        <div class="body">
+          <table>
+            <thead><tr><th>扩展点</th><th>接口</th><th>默认实现</th></tr></thead>
+            <tbody>
+              <tr><td>存储</td><td>StorageBase</td><td>RedisStorage（可换 Postgres 等）</td></tr>
+              <tr><td>消息总线</td><td>MessageBus</td><td>RedisMessageBus</td></tr>
+              <tr><td>工作区</td><td>WorkspaceManagerBase</td><td>LocalWorkspaceManager（按 agent 隔离）</td></tr>
+              <tr><td>鉴权</td><td>FastAPI 依赖覆盖</td><td>X-User-ID 占位（生产必须替换）</td></tr>
+              <tr><td>协议</td><td>ProtocolMiddlewareBase</td><td>AGUIProtocolMiddleware</td></tr>
+              <tr><td>凭证/模型</td><td>CredentialBase + ChatModelBase</td><td>多 provider；ModelCard YAML</td></tr>
+              <tr><td>Agent 中间件</td><td>extra_agent_middlewares 工厂</td><td>Inbox / ToolOffload / StateChange</td></tr>
+              <tr><td>动态工具</td><td>extra_agent_tools 工厂</td><td>按租户/用户注入</td></tr>
+              <tr><td>子智能体模板</td><td>sub_agent_templates</td><td>researcher / coder 等蓝图</td></tr>
+            </tbody>
+          </table>
+
+          <p>
+            ModelCard 是另一处好设计：用 YAML 声明模型能力
+            （input/output MIME、context_size、parameter_schema、overrides），
+            前端<strong>不绑死特定 provider</strong>即可渲染表单与能力标签。
+          </p>
+          <div class="key-point warn">
+            <span class="kp-title">安全默认</span>
+            默认鉴权只是 header 占位。文档反复强调：生产部署前必须替换为 JWT/OAuth 等真实机制。
+            这是“框架给扩展点，不给伪安全”的诚实设计。
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===== PART 5 ===== -->
+    <section class="part" id="p5">
+      <div class="part-head"><div class="part-badge">5</div><h2>2.0.2 版本要点</h2></div>
+      <p class="part-desc">从 Release Notes 看 2.0.2 在往哪个方向补强。</p>
+
+      <article class="card" id="s15">
+        <div class="card-title"><span class="q-num">S15</span><h3>v2.0.2 变更解读</h3></div>
+        <div class="body">
+          <p>
+            v2.0.2（<code>cb3a4a9</code>）不是架构重写，而是
+            <strong>围绕服务化、语音、团队、工具与稳定性的增量加固</strong>。
+          </p>
+
+          <table>
+            <thead><tr><th>方向</th><th>代表变更</th><th>架构含义</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="tag new">语音/多模态</span></td>
+                <td>Omni 流式音频 + 实时字幕（DashScope/OpenAI）；TTS 模块与流式中间件</td>
+                <td>Event 流天然承载多模态 delta，中间件可注入音频块</td>
+              </tr>
+              <tr>
+                <td><span class="tag prod">服务扩展</span></td>
+                <td>自定义 agent class / 子智能体模板；后台任务管理器面向多进程与分布式重构</td>
+                <td>Service 扩展边界继续产品化</td>
+              </tr>
+              <tr>
+                <td><span class="tag core">团队协作</span></td>
+                <td>Agent Team 自定义子代理模板；权限规则继承 leader</td>
+                <td>多智能体从 demo 走向可治理协作</td>
+              </tr>
+              <tr>
+                <td><span class="tag core">工具/工作区</span></td>
+                <td>Bash 支持 cwd；权限上下文加入 workspace root；Windows 路径 glob 修复</td>
+                <td>“可执行工具 + 隔离工作区”生产可用性打磨</td>
+              </tr>
+              <tr>
+                <td><span class="tag prod">稳定性</span></td>
+                <td>Redis 消息总线超时修复；Ollama embedding 事件循环隔离；OpenAI 结构化输出在 thinking 下回退 auto tool_choice</td>
+                <td>分布式与多 provider 边角问题被系统性补齐</td>
+              </tr>
+              <tr>
+                <td><span class="tag new">WebUI</span></td>
+                <td>凭证侧栏按 provider 分组；移动端抽屉；路由级错误边界</td>
+                <td>前端按 Schema/ModelCard 渲染，降低绑定成本</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="key-point">
+            <span class="kp-title">版本定位</span>
+            2.0.x 补丁线的主旋律是：<strong>把 2.0 架构骨架做“生产可运维”</strong>——
+            分布式消息、后台任务、权限继承、多模态事件、跨平台工具与前端稳健性。
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="s16">
+        <div class="card-title"><span class="q-num">S16</span><h3>从 2.0.2 看能力演进路径</h3></div>
+        <div class="body">
+          <div class="flow">
+            <span class="step">Agent 运行时</span><span class="arrow">→</span>
+            <span class="step">工具/权限/沙箱</span><span class="arrow">→</span>
+            <span class="step">事件流/前端</span><span class="arrow">→</span>
+            <span class="step hot">多租户服务</span><span class="arrow">→</span>
+            <span class="step">团队/调度/后台</span><span class="arrow">→</span>
+            <span class="step">语音/分布式</span>
+          </div>
+          <p>
+            后续版本（2.0.3+）继续沿着这条线扩展：SOP、ModelRouterMiddleware、
+            Realtime voice、更强的记忆与资源分享等——说明 2.0 的抽象层是可生长的，
+            而不是一次性的脚手架。
+          </p>
+          <div class="key-point ok">
+            <span class="kp-title">判断框架成熟度的信号</span>
+            看它是否把“会话锁、回放、唤醒、状态序列化、权限规则、工作区 TTL”
+            当作一等公民——AgentScope 2.0.2 在这些点上已经产品化，而不仅是 API 能跑通。
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===== PART 6 ===== -->
+    <section class="part" id="p6">
+      <div class="part-head"><div class="part-badge">6</div><h2>工程启示与取舍</h2></div>
+      <p class="part-desc">对做 Agent 平台的团队，可以直接借鉴什么、又该警惕什么。</p>
+
+      <article class="card" id="s17">
+        <div class="card-title"><span class="q-num">S17</span><h3>可复用的设计模式提炼</h3></div>
+        <div class="body">
+          <ul class="checklist">
+            <li><strong>状态外置 + 可序列化 State</strong>：Agent 无状态，Session 保存 AgentState，天然支持多进程与恢复。</li>
+            <li><strong>Msg / Event 双视图 + append_event</strong>：一条不变量统一持久化、流式、审计与前端重建。</li>
+            <li><strong>Onion Middleware</strong>：横切能力（追踪/TTS/路由/审计）不污染核心循环。</li>
+            <li><strong>Hint + Inbox + Wakeup</strong>：把异步外部事件收敛到单一注入路径。</li>
+            <li><strong>模板/状态分离</strong>：Agent 是可复用模板，Session 才是运行时。</li>
+            <li><strong>Schema 驱动前端</strong>：Credential schema + ModelCard 降低 UI 与 provider 耦合。</li>
+            <li><strong>门禁前置 + 规则沉淀</strong>：HITL 确认可写回权限规则，逐步自动化。</li>
+            <li><strong>能力正交拆分</strong>：Workspace 后端 vs 隔离策略、Storage vs MessageBus 可独立替换。</li>
+          </ul>
+
+          <pre><code>// 伪代码：一次生产会话运行的骨架
+state = storage.get_session(user, agent, session).state
+agent = Agent(..., state=state, middlewares=factory(user, agent, session))
+lock = message_bus.session_lock(session)
+
+async with lock:
+    async for event in agent.reply_stream(inbox.drain_hints() + user_msg):
+        message_bus.publish(session, event)   # SSE 扇出 + 回放缓冲
+    storage.update_session_state(..., agent.state)</code></pre>
+        </div>
+      </article>
+
+      <article class="card" id="s18">
+        <div class="card-title"><span class="q-num">S18</span><h3>取舍、边界与使用建议</h3></div>
+        <div class="body">
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>明显优势</h4>
+              <ul>
+                <li>生产服务能力完整（多租户/会话/调度/总线）</li>
+                <li>抽象干净，扩展点清晰</li>
+                <li>事件模型对实时 UI 极友好</li>
+                <li>安全（权限/沙箱/HITL）是一等能力</li>
+                <li>模型与工具生态覆盖广</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>需要警惕的边界</h4>
+              <ul>
+                <li>2.0 与 1.0 不兼容，迁移有成本</li>
+                <li>默认鉴权是占位，生产必须自建</li>
+                <li>分布式部署文档仍标注 WIP（2.0.2 时点）</li>
+                <li>能力面很大，小场景可能显得重</li>
+                <li>依赖模型工具调用能力，弱模型收益有限</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="key-point warn">
+            <span class="kp-title">选型建议</span>
+            <ul style="margin:6px 0 0; padding-left:18px;">
+              <li>要做<strong>可上线的 Agent 产品/平台</strong>（多用户、会话、工具、审计）：AgentScope 2.0 很契合。</li>
+              <li>只要<strong>单脚本 Demo</strong>：其 SDK 可直接用，但别一上来铺全量 Service。</li>
+              <li>要<strong>剧本式多 Agent 编排</strong>：优先用 Pipeline/Team；复杂自治仍要配预算与门禁。</li>
+              <li>企业内落地：把鉴权、存储、Workspace 隔离策略按自己的合规边界替换，而不是用默认值上线。</li>
+            </ul>
+          </div>
+
+          <div class="key-point ok">
+            <span class="kp-title">最终结论</span>
+            AgentScope 2.0.2 的实现思路可以概括为：
+            <strong>“薄编排、厚运行时、事件为真相、服务化交付”</strong>。
+            它把工程确定性（状态、权限、隔离、可观测、多租户）做成平台能力，
+            把认知灵活性（如何推理、如何用工具）留给模型——这是当前 Agent 框架里比较成熟的一条路线。
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <footer>
+      <div>
+        <strong>AgentScope 2.0.2 架构解析</strong> · 依据官方公开资料整理
+        <ul class="src-list">
+          <li>GitHub: agentscope-ai/agentscope（README / Releases / v2.0.2）</li>
+          <li>Docs: docs.agentscope.io · 2.0.2 中文文档（Agent Service / Message&Event / Agent / Middleware）</li>
+          <li>站点: agentscope.io</li>
+        </ul>
+      </div>
+      <div>定位 · 分层 · 核心抽象 · 服务架构 · 版本要点 · 工程启示</div>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

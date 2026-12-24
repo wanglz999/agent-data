@@ -1,0 +1,1952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent 工程深度解析 · 22 题</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --bg-soft: #111827;
+    --bg-card: #151c2c;
+    --bg-code: #0d1320;
+    --border: #243044;
+    --text: #e5eaf3;
+    --text-2: #a8b3c7;
+    --text-3: #7a879c;
+    --accent: #5b9dff;
+    --accent-2: #7c6cff;
+    --accent-3: #2dd4bf;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --ok: #34d399;
+    --tag-a: #3b82f6;
+    --tag-b: #8b5cf6;
+    --tag-c: #14b8a6;
+    --tag-d: #f59e0b;
+    --tag-e: #ef4444;
+    --radius: 14px;
+    --shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(91,157,255,.12), transparent 55%),
+      radial-gradient(900px 500px at 90% 0%, rgba(124,108,255,.10), transparent 50%),
+      var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 0;
+    min-height: 100vh;
+  }
+  aside {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 28px 18px 40px 22px;
+    border-right: 1px solid var(--border);
+    background: rgba(10,14,22,.72);
+    backdrop-filter: blur(10px);
+  }
+  .brand {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 18px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-icon {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center;
+    font-weight: 700; color: #fff; font-size: 14px;
+  }
+  .brand h1 { font-size: 15px; margin: 0; letter-spacing: .2px; }
+  .brand p { margin: 2px 0 0; color: var(--text-3); font-size: 12px; }
+  .nav-label {
+    margin: 18px 0 8px;
+    font-size: 11px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    font-weight: 700;
+  }
+  nav a {
+    display: block;
+    padding: 8px 10px;
+    border-radius: 9px;
+    color: var(--text-2);
+    font-size: 13px;
+    line-height: 1.45;
+    border: 1px solid transparent;
+  }
+  nav a:hover {
+    background: rgba(91,157,255,.10);
+    color: var(--text);
+    text-decoration: none;
+    border-color: rgba(91,157,255,.18);
+  }
+  nav a .q {
+    color: var(--accent);
+    font-weight: 700;
+    margin-right: 6px;
+    font-size: 12px;
+  }
+
+  main {
+    padding: 42px 48px 90px;
+    max-width: 980px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .hero {
+    margin-bottom: 34px;
+    padding: 30px 32px;
+    border-radius: 20px;
+    background:
+      linear-gradient(135deg, rgba(91,157,255,.14), rgba(124,108,255,.10) 45%, rgba(45,212,191,.08));
+    border: 1px solid rgba(91,157,255,.22);
+    box-shadow: var(--shadow);
+  }
+  .hero .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--accent-3);
+    background: rgba(45,212,191,.12);
+    border: 1px solid rgba(45,212,191,.25);
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+  }
+  .hero h2 {
+    margin: 0 0 10px;
+    font-size: clamp(26px, 3.4vw, 38px);
+    line-height: 1.25;
+    letter-spacing: -.02em;
+  }
+  .hero p {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 15px;
+    max-width: 70ch;
+  }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .chip {
+    font-size: 12px;
+    color: var(--text-2);
+    background: rgba(255,255,255,.04);
+    border: 1px solid var(--border);
+    padding: 6px 11px;
+    border-radius: 999px;
+  }
+  .chip strong { color: var(--text); font-weight: 650; }
+
+  .toc {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin: 0 0 36px;
+  }
+  .toc a {
+    display: block;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    transition: .18s ease;
+  }
+  .toc a:hover {
+    text-decoration: none;
+    border-color: rgba(91,157,255,.35);
+    transform: translateY(-1px);
+    color: var(--text);
+  }
+  .toc .t-title { display: block; color: var(--text); font-weight: 650; margin-bottom: 4px; }
+  .toc .t-sub { font-size: 12px; color: var(--text-3); }
+
+  section.part {
+    margin: 46px 0 18px;
+  }
+  .part-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .part-badge {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    display: grid; place-items: center;
+    font-weight: 800;
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  .part-head h2 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: -.01em;
+  }
+  .part-desc {
+    color: var(--text-3);
+    margin: 0 0 18px 46px;
+    font-size: 14px;
+  }
+
+  article.q {
+    background: linear-gradient(180deg, rgba(255,255,255,.025), transparent 40%), var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 26px 22px;
+    margin: 0 0 18px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.18);
+    scroll-margin-top: 24px;
+  }
+  .q-title {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-bottom: 12px;
+  }
+  .q-num {
+    flex: 0 0 auto;
+    min-width: 42px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .02em;
+    color: #dbeafe;
+    background: rgba(59,130,246,.18);
+    border: 1px solid rgba(59,130,246,.35);
+  }
+  .q-title h3 {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.45;
+    letter-spacing: -.01em;
+  }
+  .answer > p { margin: 10px 0; color: var(--text-2); }
+  .answer strong { color: var(--text); font-weight: 700; }
+  .answer em { color: var(--accent-3); font-style: normal; font-weight: 600; }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    margin: 0 6px 6px 0;
+    border: 1px solid transparent;
+  }
+  .tag.core { background: rgba(59,130,246,.15); color: #93c5fd; border-color: rgba(59,130,246,.3); }
+  .tag.prod { background: rgba(16,185,129,.12); color: #6ee7b7; border-color: rgba(16,185,129,.28); }
+  .tag.risk { background: rgba(248,113,113,.12); color: #fca5a5; border-color: rgba(248,113,113,.28); }
+  .tag.perf { background: rgba(251,191,36,.12); color: #fcd34d; border-color: rgba(251,191,36,.28); }
+
+  .key-point {
+    margin: 14px 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(91,157,255,.08);
+    border-left: 3px solid var(--accent);
+    color: var(--text-2);
+    font-size: 14.5px;
+  }
+  .key-point.warn {
+    background: rgba(251,191,36,.08);
+    border-left-color: var(--warn);
+  }
+  .key-point.danger {
+    background: rgba(248,113,113,.08);
+    border-left-color: var(--danger);
+  }
+  .key-point.ok {
+    background: rgba(52,211,153,.08);
+    border-left-color: var(--ok);
+  }
+  .key-point .kp-title {
+    display: block;
+    color: var(--text);
+    font-weight: 750;
+    margin-bottom: 4px;
+    font-size: 13px;
+    letter-spacing: .02em;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 14px 0;
+  }
+  .mini-card {
+    background: rgba(255,255,255,.025);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 15px;
+    font-size: 13.5px;
+    color: var(--text-2);
+  }
+  .mini-card h4 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .mini-card ul { margin: 0; padding-left: 18px; }
+  .mini-card li { margin: 4px 0; }
+
+  pre {
+    margin: 12px 0;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: #c9d7f0;
+  }
+  code {
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    font-size: .92em;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.06);
+    padding: 1px 6px;
+    border-radius: 6px;
+    color: #d7e5ff;
+  }
+  pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font-size: inherit;
+  }
+
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 12px 0 6px;
+  }
+  .flow .step {
+    background: rgba(255,255,255,.04);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .flow .arrow {
+    color: var(--text-3);
+    font-size: 14px;
+    opacity: .8;
+  }
+  .flow .step.hot {
+    border-color: rgba(91,157,255,.4);
+    background: rgba(91,157,255,.12);
+    color: var(--text);
+    font-weight: 650;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 13.5px;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    color: var(--text-2);
+  }
+  th {
+    background: rgba(255,255,255,.04);
+    color: var(--text);
+    font-size: 12px;
+    letter-spacing: .03em;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  .checklist {
+    margin: 12px 0;
+    padding: 0;
+    list-style: none;
+  }
+  .checklist li {
+    position: relative;
+    padding: 7px 0 7px 28px;
+    color: var(--text-2);
+    border-bottom: 1px dashed rgba(255,255,255,.06);
+  }
+  .checklist li:last-child { border-bottom: none; }
+  .checklist li::before {
+    content: "✓";
+    position: absolute;
+    left: 4px; top: 8px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: rgba(52,211,153,.15);
+    color: var(--ok);
+    font-size: 11px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(52,211,153,.3);
+  }
+
+  .metric-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .metric {
+    background: rgba(255,255,255,.03);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .metric .m-label { font-size: 11px; color: var(--text-3); margin-bottom: 4px; }
+  .metric .m-value { font-size: 18px; font-weight: 750; color: var(--text); }
+  .metric .m-note { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+
+  footer {
+    margin-top: 50px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+    color: var(--text-3);
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+    aside {
+      position: relative;
+      height: auto;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+    main { padding: 28px 18px 60px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .part-desc { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand">
+      <div class="brand-icon">AG</div>
+      <div>
+        <h1>Agent 工程深度解析</h1>
+        <p>22 题 · 从原理到上线</p>
+      </div>
+    </div>
+
+    <div class="nav-label">总览</div>
+    <nav>
+      <a href="#overview">阅读地图与核心结论</a>
+      <a href="#part1">一、Agent 基础</a>
+      <a href="#part2">二、工具与函数调用</a>
+      <a href="#part3">三、记忆与检索</a>
+      <a href="#part4">四、状态与异常</a>
+      <a href="#part5">五、评估与上线</a>
+    </nav>
+
+    <div class="nav-label">一、Agent 基础</div>
+    <nav>
+      <a href="#q1"><span class="q">Q1</span>Agent 与聊天机器人本质区别</a>
+      <a href="#q2"><span class="q">Q2</span>Plan-and-Execute vs ReAct</a>
+      <a href="#q3"><span class="q">Q3</span>何时用工作流 / Agent</a>
+      <a href="#q4"><span class="q">Q4</span>多 Agent 收益与代价</a>
+    </nav>
+
+    <div class="nav-label">二、工具与函数调用</div>
+    <nav>
+      <a href="#q5"><span class="q">Q5</span>Function Calling 完整链路</a>
+      <a href="#q6"><span class="q">Q6</span>JSON 格式错误兜底</a>
+      <a href="#q7"><span class="q">Q7</span>工具超时 / 报错重试降级</a>
+      <a href="#q8"><span class="q">Q8</span>工具变多如何防选错</a>
+    </nav>
+
+    <div class="nav-label">三、记忆与检索</div>
+    <nav>
+      <a href="#q9"><span class="q">Q9</span>短期 / 长期记忆实现</a>
+      <a href="#q10"><span class="q">Q10</span>RAG 完整链路</a>
+      <a href="#q11"><span class="q">Q11</span>召回不准排查路径</a>
+      <a href="#q12"><span class="q">Q12</span>超长上下文截断 vs 压缩</a>
+    </nav>
+
+    <div class="nav-label">四、状态与异常</div>
+    <nav>
+      <a href="#q13"><span class="q">Q13</span>死循环发现与止损</a>
+      <a href="#q14"><span class="q">Q14</span>步数 / 超时 / Token 预算</a>
+      <a href="#q15"><span class="q">Q15</span>日志与问题定位</a>
+      <a href="#q16"><span class="q">Q16</span>何时转人工</a>
+      <a href="#q17"><span class="q">Q17</span>幻觉与错误操作拦截</a>
+    </nav>
+
+    <div class="nav-label">五、评估与上线</div>
+    <nav>
+      <a href="#q18"><span class="q">Q18</span>无标注如何评估</a>
+      <a href="#q19"><span class="q">Q19</span>成功率与工具准确率统计</a>
+      <a href="#q20"><span class="q">Q20</span>上线前回归测试</a>
+      <a href="#q21"><span class="q">Q21</span>成本与延迟优化</a>
+      <a href="#q22"><span class="q">Q22</span>灰度与回滚方案</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hero" id="overview">
+      <div class="kicker">◆ Engineering Deep Dive · Agent Systems</div>
+      <h2>从“会聊天”到“能干活”：<br>Agent 工程 22 题深度解析</h2>
+      <p>
+        这份文档不是概念科普，而是面向真实落地的工程决策手册。每一题都按
+        <strong>本质差异 → 适用边界 → 工程实现 → 失败模式与兜底</strong>
+        展开，覆盖编排范式、工具链路、记忆检索、异常治理、评估上线五条主线。
+      </p>
+      <div class="meta-row">
+        <span class="chip">覆盖 <strong>22 题</strong></span>
+        <span class="chip">五章 <strong>工程主线</strong></span>
+        <span class="chip">含 <strong>对比表 / 链路图 / 伪代码</strong></span>
+        <span class="chip">定位 <strong>面试 / 评审 / 落地</strong></span>
+      </div>
+    </div>
+
+    <div class="toc">
+      <a href="#part1">
+        <span class="t-title">一、Agent 基础</span>
+        <span class="t-sub">Q1–Q4 · 本质区别、范式选型、工作流边界、多 Agent</span>
+      </a>
+      <a href="#part2">
+        <span class="t-title">二、工具与函数调用</span>
+        <span class="t-sub">Q5–Q8 · 链路、JSON 兜底、重试降级、工具治理</span>
+      </a>
+      <a href="#part3">
+        <span class="t-title">三、记忆与检索</span>
+        <span class="t-sub">Q9–Q12 · 记忆分层、RAG、召回排查、上下文压缩</span>
+      </a>
+      <a href="#part4">
+        <span class="t-title">四、状态与异常</span>
+        <span class="t-sub">Q13–Q17 · 死循环、预算、日志、人工兜底、幻觉拦截</span>
+      </a>
+      <a href="#part5">
+        <span class="t-title">五、评估与上线</span>
+        <span class="t-sub">Q18–Q22 · 无标注评估、指标、回归、成本、灰度回滚</span>
+      </a>
+    </div>
+
+    <!-- ========== PART 1 ========== -->
+    <section class="part" id="part1">
+      <div class="part-head">
+        <div class="part-badge">1</div>
+        <h2>Agent 基础</h2>
+      </div>
+      <p class="part-desc">先把概念钉死：Agent 不是更长的 prompt，而是一个带目标、工具、状态和停机条件的闭环系统。</p>
+
+      <article class="q" id="q1">
+        <div class="q-title">
+          <span class="q-num">Q1</span>
+          <h3>Agent 和普通聊天机器人最本质的区别在哪？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            <strong>本质区别是“闭环”：Agent 在感知—决策—行动—再感知的循环里，通过调用外部工具改变世界状态，而不是只输出文本。</strong>
+            聊天机器人是“一次（或多轮）问答函数”；Agent 是“有目标、有副作用、有停机条件的自主执行体”。
+          </p>
+
+          <div class="key-point">
+            <span class="kp-title">一句话判据</span>
+            如果系统输出不改变任何外部状态（查库、写库、发消息、改文件、调 API），它本质上仍是 Chatbot。
+            一旦输出会触发可观测的世界状态变化，且后续决策依赖这些变化，它就是 Agent。
+          </div>
+
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>普通聊天机器人</h4>
+              <ul>
+                <li>目标：生成合适回答</li>
+                <li>状态：对话上下文（相对静态）</li>
+                <li>副作用：无或仅 UI 展示</li>
+                <li>失败模式：答得不好</li>
+                <li>评测：相似度、偏好、人工打分</li>
+                <li>确定性要求：低</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>Agent</h4>
+              <ul>
+                <li>目标：完成任务（有成功判定）</li>
+                <li>状态：任务状态 + 工具结果 + 环境状态</li>
+                <li>副作用：真实操作（写/发/删/付）</li>
+                <li>失败模式：错误操作、半完成、循环</li>
+                <li>评测：任务成功率、正确性、安全性</li>
+                <li>确定性要求：关键路径可回放/可审计</li>
+              </ul>
+            </div>
+          </div>
+
+          <p>
+            从系统结构看，Agent 至少比 Chatbot 多四层能力：
+          </p>
+          <ol style="color:var(--text-2); padding-left:22px;">
+            <li><strong>工具使用（Action）</strong>：能把自然语言意图编译成可执行调用，并消费返回结果。</li>
+            <li><strong>工作记忆与规划（Plan/State）</strong>：能维护中间状态，把目标拆成可执行步骤。</li>
+            <li><strong>观察与纠错（Observe/Reflect）</strong>：根据工具反馈修正下一步，而不是单向生成。</li>
+            <li><strong>终止与边界控制（Stop/Policy）</strong>：知道何时停、何时问人、何时拒绝执行。</li>
+          </ol>
+
+          <div class="key-point warn">
+            <span class="kp-title">常见误解</span>
+            “能 Function Calling”不等于 Agent。很多场景只是一次工具问答（RAG 问答、查天气），
+            真正的 Agent 需要<strong>多步、依赖中间结果、可恢复、可评估完成度</strong>。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q2">
+        <div class="q-title">
+          <span class="q-num">Q2</span>
+          <h3>Plan-and-Execute 和 ReAct 分别适合什么任务？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            两者的核心差异是<strong>计划是先写死再执行，还是边做边想</strong>。
+          </p>
+
+          <div class="flow" aria-label="ReAct 循环">
+            <span class="step hot">Thought</span><span class="arrow">→</span>
+            <span class="step hot">Action</span><span class="arrow">→</span>
+            <span class="step hot">Observation</span><span class="arrow">→</span>
+            <span class="step">Thought</span><span class="arrow">→</span>
+            <span class="step">…</span><span class="arrow">→</span>
+            <span class="step">Final Answer</span>
+          </div>
+          <div class="flow" aria-label="Plan-and-Execute">
+            <span class="step hot">理解目标</span><span class="arrow">→</span>
+            <span class="step hot">生成完整计划</span><span class="arrow">→</span>
+            <span class="step">逐步执行</span><span class="arrow">→</span>
+            <span class="step">收集结果</span><span class="arrow">→</span>
+            <span class="step">（可选）重规划</span>
+          </div>
+
+          <table>
+            <thead>
+              <tr><th>维度</th><th>ReAct</th><th>Plan-and-Execute</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>决策节奏</td>
+                <td>每步根据最新观察即时决策</td>
+                <td>先全局规划，再按计划推进</td>
+              </tr>
+              <tr>
+                <td>适合任务</td>
+                <td>探索性强、路径不确定、需频繁试错（排障、搜索、多轮查询、动态调研）</td>
+                <td>目标清晰、步骤可分解、对全局一致性要求高（报表生成、多源数据汇总、代码重构、流程审批）</td>
+              </tr>
+              <tr>
+                <td>优势</td>
+                <td>灵活、对意外信息适应强、实现简单</td>
+                <td>可控、可审计、并行度高、上下文利用更高效</td>
+              </tr>
+              <tr>
+                <td>风险</td>
+                <td>易短视、循环、路径漂移、步数膨胀</td>
+                <td>计划质量决定成败；计划错了执行再对也白搭</td>
+              </tr>
+              <tr>
+                <td>典型失败</td>
+                <td>反复搜索同一关键词；被错误工具结果带偏</td>
+                <td>计划漏关键约束；环境变化后不重规划</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="key-point ok">
+            <span class="kp-title">工程选型建议</span>
+            <ul style="margin:6px 0 0; padding-left:18px;">
+              <li>任务步骤 <strong>< 3</strong> 且路径明确：直接 Workflow / 单次 Function Call。</li>
+              <li>路径不确定、需观察反馈：<strong>ReAct</strong>。</li>
+              <li>步骤多、需协作/交付物完整：<strong>Plan-and-Execute</strong>，并在每个里程碑做检查点。</li>
+              <li>复杂生产任务常见是混合体：<strong>Plan 一次 → ReAct 执行 → 失败时 Replan</strong>。</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q3">
+        <div class="q-title">
+          <span class="q-num">Q3</span>
+          <h3>什么时候该用工作流，什么时候才该上 Agent？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            判断标准不是“任务难不难”，而是<strong>路径是否可预定义、失败是否可枚举、是否需要运行时决策</strong>。
+          </p>
+
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>优先用 Workflow（确定性编排）</h4>
+              <ul>
+                <li>步骤固定：抽取 → 校验 → 落库 → 通知</li>
+                <li>接口稳定、规则可写死</li>
+                <li>合规/审计要求高，不接受模型自由发挥</li>
+                <li>延迟与成本预算极紧</li>
+                <li>错误分支可枚举，且需要硬保证</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>才上 Agent（自适应编排）</h4>
+              <ul>
+                <li>输入高度开放，无法穷举分支</li>
+                <li>需要动态选择工具/数据源/策略</li>
+                <li>任务长程，中间结果决定后续路径</li>
+                <li>“怎么做”比“做什么”更不确定</li>
+                <li>可接受一定失败率 + 人工兜底</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="key-point">
+            <span class="kp-title">实践准则：能用工作流就不要上 Agent</span>
+            Agent 的收益是灵活性，代价是不确定性、成本、延迟和调试难度。
+            产品上 70%–80% 的“智能流程”其实更适合
+            <strong>Workflow + 局部 LLM 节点</strong>（LLM 作为函数，而不是作为控制器）。
+          </div>
+
+          <p><strong>一个实用决策树：</strong></p>
+          <ol style="color:var(--text-2); padding-left:22px;">
+            <li>目标是否可拆成固定 DAG？是 → Workflow。</li>
+            <li>否：是否存在多个候选工具，需运行时选择？否 → 工作流分支 + 少量规则。</li>
+            <li>是：是否需要多轮观察修正？否 → 单次 Function Calling。</li>
+            <li>是：是否高风险（写操作、资金、权限）？是 → Agent 仅做建议，执行走人工/审批工作流。</li>
+            <li>否 → 上 Agent，并强制配齐预算、日志、评测与回滚。</li>
+          </ol>
+        </div>
+      </article>
+
+      <article class="q" id="q4">
+        <div class="q-title">
+          <span class="q-num">Q4</span>
+          <h3>多 Agent 协作的收益和代价分别是什么？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            多 Agent 的收益来自<strong>关注点分离与并行</strong>，代价来自<strong>通信、一致性、可观测性与成本</strong>。
+            很多团队过早上多 Agent，结果是把一个复杂问题变成多个更难调试的子问题。
+          </p>
+
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>收益</h4>
+              <ul>
+                <li><strong>专业化</strong>：不同 prompt/工具/权限域</li>
+                <li><strong>并行</strong>：独立子任务同时推进</li>
+                <li><strong>上下文隔离</strong>：避免单上下文爆炸</li>
+                <li><strong>权限最小化</strong>：写权限只给执行者</li>
+                <li><strong>可替换性</strong>：失败子 Agent 可单独重试</li>
+                <li><strong>质量分工</strong>：生成者 / 审查者 / 执行者</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>代价</h4>
+              <ul>
+                <li><strong>通信损耗</strong>：信息在传递中丢失/变形</li>
+                <li><strong>协调成本</strong>：谁说了算、何时汇合</li>
+                <li><strong>延迟叠加</strong>：串行依赖时总时长上升</li>
+                <li><strong>Token 成本</strong>：重复上下文、重复探索</li>
+                <li><strong>调试困难</strong>：故障归因跨多个会话</li>
+                <li><strong>错误放大</strong>：上游幻觉被下游当事实执行</li>
+              </ul>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr><th>协作模式</th><th>适用</th><th>主要风险</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>主从（Orchestrator + Workers）</td>
+                <td>任务可分解、需统一交付</td>
+                <td>主控成为单点；计划错误全局失败</td>
+              </tr>
+              <tr>
+                <td>流水线（Pipeline）</td>
+                <td>阶段清晰、输入输出可定义</td>
+                <td>阶段接口契约不清就互相污染</td>
+              </tr>
+              <tr>
+                <td>辩论/审查（Generator–Critic）</td>
+                <td>高风险输出、需要质量门</td>
+                <td>审查者过度否决或空转</td>
+              </tr>
+              <tr>
+                <td>黑板/共享状态</td>
+                <td>松耦合并行贡献</td>
+                <td>状态冲突、写覆盖、责任不清</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="key-point warn">
+            <span class="kp-title">上多 Agent 前的门槛</span>
+            先证明单 Agent + 清晰工具边界做不到；再证明拆分后每个子任务有独立成功标准、
+            可独立评测、有明确消息契约。否则多 Agent 只是把复杂度可视化了，并没有减少复杂度。
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ========== PART 2 ========== -->
+    <section class="part" id="part2">
+      <div class="part-head">
+        <div class="part-badge">2</div>
+        <h2>工具与函数调用</h2>
+      </div>
+      <p class="part-desc">Function Calling 是 Agent 的“手脚”。这一章把调用链路、格式兜底、故障恢复和工具治理讲清楚。</p>
+
+      <article class="q" id="q5">
+        <div class="q-title">
+          <span class="q-num">Q5</span>
+          <h3>Function Calling 的完整链路是什么样的？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            Function Calling 不是“模型直接执行函数”，而是
+            <strong>模型只生成结构化调用意图，由宿主程序校验、路由、执行、回填结果</strong>。
+            模型永远不拥有执行权。
+          </p>
+
+          <div class="flow">
+            <span class="step">用户输入</span><span class="arrow">→</span>
+            <span class="step">组装 System / Tools Schema</span><span class="arrow">→</span>
+            <span class="step hot">LLM 生成 tool_call</span><span class="arrow">→</span>
+            <span class="step hot">参数校验</span><span class="arrow">→</span>
+            <span class="step">权限 / 确认</span><span class="arrow">→</span>
+            <span class="step hot">执行工具</span><span class="arrow">→</span>
+            <span class="step">结果序列化</span><span class="arrow">→</span>
+            <span class="step">回填消息</span><span class="arrow">→</span>
+            <span class="step">模型继续推理 / 终态</span>
+          </div>
+
+          <ol style="color:var(--text-2); padding-left:22px;">
+            <li><strong>契约定义</strong>：为每个工具写清 name、description、JSON Schema、副作用级别（read/write）、幂等性、超时。</li>
+            <li><strong>上下文组装</strong>：System 指令 + 任务状态 + 工具 schema + 历史消息。工具过多时要做检索式工具选择。</li>
+            <li><strong>模型决策</strong>：返回 <code>tool_calls[]</code>（可能并行多个），包含 <code>id/name/arguments</code>。</li>
+            <li><strong>参数解析与校验</strong>：JSON parse → JSON Schema validate → 业务语义校验（时间范围、ID 存在性、金额边界）。</li>
+            <li><strong>策略门禁</strong>：权限、用户确认、速率限制、审计。写操作默认要过门。</li>
+            <li><strong>执行</strong>：超时、重试、熔断、并发控制；记录 request_id / trace_id。</li>
+            <li><strong>结果回填</strong>：工具结果（成功/失败/部分）以 role=tool 消息回填，注意裁剪过长结果。</li>
+            <li><strong>闭环判断</strong>：是否继续调用、是否给出最终答案、是否转人工。</li>
+          </ol>
+
+          <pre><code>// 典型宿主侧伪代码
+const call = llm.generate(messages, tools);
+for (const tc of call.tool_calls) {
+  const tool = registry.get(tc.name);
+  const args = validate(tc.arguments, tool.schema); // 校验失败 → 把错误回填给模型
+  await policy.check(tool.sideEffect, args, user);   // 高风险需确认
+  const result = await tool.run(args, {
+    timeoutMs: tool.timeout,
+    traceId,
+    idempotencyKey: hash(traceId, tc.id)
+  });
+  messages.push({ role: "tool", tool_call_id: tc.id, content: serialize(result) });
+}
+// 循环直到 final answer 或预算耗尽</code></pre>
+
+          <div class="key-point">
+            <span class="kp-title">链路设计要点</span>
+            工具返回给模型的不是原始 HTTP dump，而是<strong>面向决策的摘要结构</strong>：
+            <code>{ok, data, error_code, next_hint, evidence_ids}</code>。
+            原始 payload 落日志，不塞回上下文。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q6">
+        <div class="q-title">
+          <span class="q-num">Q6</span>
+          <h3>模型返回的 JSON 格式错了、参数缺失，工程上怎么兜？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            原则：<strong>不要相信模型输出已合法；用“解析 → 校验 → 修复 → 纠错回灌 → 失败降级”五层兜底。</strong>
+            同时优先用模型原生结构化输出 / JSON Schema 约束，把错误拦在生成侧。
+          </p>
+
+          <div class="key-point ok">
+            <span class="kp-title">分层兜底（按优先级）</span>
+            <ol style="margin:6px 0 0; padding-left:18px;">
+              <li><strong>生成侧约束</strong>：tool schema、strict JSON mode、grammar/constrained decoding。</li>
+              <li><strong>语法修复</strong>：去 markdown fence、单引号修复、尾逗号、截断续写、提取首个合法 JSON 对象。</li>
+              <li><strong>Schema 校验</strong>：类型、必填、枚举、范围、正则；缺失字段走默认值或反问。</li>
+              <li><strong>语义校验</strong>：ID 是否存在、日期是否合法、参数是否互斥。</li>
+              <li><strong>纠错回灌</strong>：把错误原因以 tool error 消息回填，让模型重生成（限 1–2 次）。</li>
+              <li><strong>硬降级</strong>：走默认工具、模板填充、转人工，绝不带着坏参数执行写操作。</li>
+            </ol>
+          </div>
+
+          <pre><code>function safeParseToolArgs(raw, schema, tool) {
+  let text = stripCodeFences(raw).trim();
+  let args = tryParse(text) ?? extractFirstJsonObject(text);
+  if (!args) return { ok:false, stage:"parse" };
+
+  const v = schemaValidator.validate(args, schema);
+  if (!v.ok) {
+    args = applyCoercions(args, v.errors); // "12" -> 12, ISO 日期等安全转换
+    const v2 = schemaValidator.validate(args, schema);
+    if (!v2.ok) return { ok:false, stage:"schema", errors:v2.errors };
+    args = args;
+  }
+  const sem = tool.semanticCheck?.(args);
+  if (!sem.ok) return { ok:false, stage:"semantic", errors:sem.errors };
+  return { ok:true, args };
+}</code></pre>
+
+          <table>
+            <thead>
+              <tr><th>错误类型</th><th>处理策略</th><th>是否可自动重试</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>非 JSON / 截断</td><td>清洗 + 提取 + 要求重输出</td><td>是（≤2）</td></tr>
+              <tr><td>缺必填</td><td>默认值或反问用户</td><td>有条件</td></tr>
+              <tr><td>类型错误</td><td>安全 coercion，失败则重试</td><td>是</td></tr>
+              <tr><td>枚举/范围非法</td><td>就近映射或重试</td><td>是</td></tr>
+              <tr><td>业务不存在（订单号）</td><td>回填业务错误，不盲重试</td><td>否</td></tr>
+              <tr><td>权限不足</td><td>降级只读 / 转人工</td><td>否</td></tr>
+            </tbody>
+          </table>
+
+          <div class="key-point danger">
+            <span class="kp-title">红线</span>
+            任何写操作（删数据、扣款、发对外消息）在解析失败、字段缺失、校验不确定时，
+            <strong>一律拒绝执行</strong>。静默猜参是最危险的“兜底”。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q7">
+        <div class="q-title">
+          <span class="q-num">Q7</span>
+          <h3>工具超时或报错时，重试和降级怎么设计？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            先分类错误，再决定策略。把所有错误都重试，既浪费预算，也可能把幂等工具打成重复副作用。
+          </p>
+
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>可重试（瞬时故障）</h4>
+              <ul>
+                <li>网络超时 / 5xx / 连接重置</li>
+                <li>限流 429（可带 Retry-After）</li>
+                <li>短暂依赖不可用</li>
+                <li>幂等读操作的偶发失败</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>不可盲重试（确定性/副作用）</h4>
+              <ul>
+                <li>4xx 参数错误（先改参）</li>
+                <li>鉴权失败 / 权限不足</li>
+                <li>业务校验失败</li>
+                <li>非幂等写操作结果未知</li>
+              </ul>
+            </div>
+          </div>
+
+          <p><strong>推荐策略组合：</strong></p>
+          <table>
+            <thead>
+              <tr><th>机制</th><th>做法</th><th>目的</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>超时分层</td>
+                <td>连接超时 < 总超时；工具级 timeout + 全局 run deadline</td>
+                <td>避免单工具拖死整局</td>
+              </tr>
+              <tr>
+                <td>重试</td>
+                <td>指数退避 + 抖动；读 2–3 次；写默认 0–1 次</td>
+                <td>恢复瞬时故障</td>
+              </tr>
+              <tr>
+                <td>幂等键</td>
+                <td>client_request_id / idempotency-key</td>
+                <td>防止重复扣款/重复下单</td>
+              </tr>
+              <tr>
+                <td>熔断</td>
+                <td>同工具错误率超阈值短路，进入 open 状态</td>
+                <td>止损、保护依赖</td>
+              </tr>
+              <tr>
+                <td>降级</td>
+                <td>备用工具 → 只读近似结果 → 缓存快照 → 明确告知不可用</td>
+                <td>保任务可继续</td>
+              </tr>
+              <tr>
+                <td>错误回灌</td>
+                <td>把 <code>error_code/retryable/next_hint</code> 回给模型</td>
+                <td>让 Agent 自适应改路径</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <pre><code>{
+  "ok": false,
+  "error_code": "UPSTREAM_TIMEOUT",
+  "retryable": true,
+  "tried": 2,
+  "next_hint": "payment.gateway 不可用，可先查本地订单状态，或改用 billing.summary 只读接口",
+  "trace_id": "run_8f3a.../step_5"
+}</code></pre>
+
+          <div class="key-point warn">
+            <span class="kp-title">降级必须“诚实”</span>
+            降级结果要标注来源与置信度（例如“使用 5 分钟前缓存”）。
+            绝不能把降级结果伪装成最新事实，否则 Agent 会基于陈旧数据继续做错误决策。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q8">
+        <div class="q-title">
+          <span class="q-num">Q8</span>
+          <h3>工具数量变多之后，怎么防止模型选错？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            工具一多，问题从“会不会调用”变成<strong>检索与路由问题</strong>：上下文里塞 80 个工具，
+            描述互相像、参数名冲突，模型必然误选。
+          </p>
+
+          <div class="key-point">
+            <span class="kp-title">工程组合拳</span>
+            <strong>命名空间分组 + 按任务动态装载 + 强区分描述 + 分层路由 + 失败反馈学习</strong>，
+            而不是“所有工具全量塞进 system”。
+          </div>
+
+          <ol style="color:var(--text-2); padding-left:22px;">
+            <li><strong>路由前置</strong>：用分类器 / 轻量模型 / 规则先把任务映射到工具集（客服退款 / 查询 / 日程…），每组只暴露 5–15 个。</li>
+            <li><strong>工具检索</strong>：按语义相似度检索 top-k 工具进入本轮 schema；保留稳定的“高频核心工具”。</li>
+            <li><strong>描述工程</strong>：
+              <ul>
+                <li>一句话说清“何时用 / 何时不用”</li>
+                <li>显式对比易混工具（<code>search_orders</code> vs <code>get_order</code>）</li>
+                <li>参数给示例值与约束</li>
+                <li>副作用与权限写进 description</li>
+              </ul>
+            </li>
+            <li><strong>Schema 整形</strong>：统一参数风格（<code>order_id</code> 不要一会儿 <code>id</code> 一会儿 <code>oid</code>）；合并近义工具。</li>
+            <li><strong>两段式选择</strong>：先让模型只选工具名（或标签），再生成参数；降低一步到位的错误率。</li>
+            <li><strong>反馈闭环</strong>：把“选错工具”案例做成负样本，回写到工具描述与路由规则。</li>
+            <li><strong>硬校验</strong>：路由置信度低、工具不匹配参数域时直接拒绝并澄清，而不是硬调。</li>
+          </ol>
+
+          <table>
+            <thead>
+              <tr><th>手段</th><th>适用规模</th><th>收益</th><th>成本</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>全量 schema</td><td><10</td><td>实现最简单</td><td>规模化后崩溃</td></tr>
+              <tr><td>命名空间/菜单式</td><td>10–40</td><td>显著降误选</td><td>需维护分组</td></tr>
+              <tr><td>工具检索 top-k</td><td>40–200+</td><td>上下文稳定</td><td>需 embedding/索引</td></tr>
+              <tr><td>专用 Router Agent</td><td>复杂企业域</td><td>可控可解释</td><td>多一跳延迟与成本</td></tr>
+            </tbody>
+          </table>
+
+          <div class="key-point warn">
+            <span class="kp-title">观察指标</span>
+            持续监控工具选择准确率、参数校验失败率、误调用后修正率、每次任务平均工具数。
+            工具数上升而选择准确率下降，说明你在“堆工具”而不是“治理工具”。
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ========== PART 3 ========== -->
+    <section class="part" id="part3">
+      <div class="part-head">
+        <div class="part-badge">3</div>
+        <h2>记忆与检索</h2>
+      </div>
+      <p class="part-desc">记忆决定 Agent 是否“记得住”，RAG 决定它是否“查得准”。二者都要分层设计，不能全塞进上下文。</p>
+
+      <article class="q" id="q9">
+        <div class="q-title">
+          <span class="q-num">Q9</span>
+          <h3>短期记忆和长期记忆分别怎么实现？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            <strong>短期记忆 = 当前任务工作区（会话内、易失、高保真）；
+            长期记忆 = 跨会话可检索的结构化知识（用户偏好、事实、技能、历史摘要）。</strong>
+            两者存取策略完全不同。
+          </p>
+
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>短期记忆（Working Memory）</h4>
+              <ul>
+                <li>载体：当前 messages / scratchpad / 状态对象</li>
+                <li>内容：本轮目标、中间结果、待办、证据引用</li>
+                <li>写入：每步工具结果与模型笔记</li>
+                <li>读取：几乎全量（受预算裁剪）</li>
+                <li>淘汰：回合结束、任务结束、滑动窗口</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>长期记忆（Long-term Memory）</h4>
+              <ul>
+                <li>载体：向量库 + 关系库 + 文件/图谱</li>
+                <li>内容：偏好、事实、用户画像、已完成经验、SOP</li>
+                <li>写入：显式 save / 自动抽取后确认</li>
+                <li>读取：按需检索 top-k 注入</li>
+                <li>治理：去重、过期、权限、用户可删除</li>
+              </ul>
+            </div>
+          </div>
+
+          <p><strong>长期记忆常见实现分层：</strong></p>
+          <table>
+            <thead>
+              <tr><th>层</th><th>存什么</th><th>实现</th><th>检索方式</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>事实记忆</td><td>稳定事实、ID、结论</td><td>结构化 DB / JSON 记录</td><td>精确查询 + 标签</td></tr>
+              <tr><td>偏好记忆</td><td>“我喜欢中文回复”</td><td>key-value / profile</td><td>按用户直接加载</td></tr>
+              <tr><td>情景记忆</td><td>历史会话摘要</td><td>摘要文档 + embedding</td><td>语义检索</td></tr>
+              <tr><td>程序记忆</td><td>可复用技能/SOP</td><td>Skill 文件 / 流程模板</td><td>路由 + 检索</td></tr>
+            </tbody>
+          </table>
+
+          <pre><code>// 任务开始
+state = loadWorkingMemory(taskId)
+memories = retrieve(profile(userId), query, topK=8)
+messages = build(system, memories, state.summary, userMsg)
+
+// 任务中
+scratch.add(stepObservation)
+if (isDurableFact(stepResult)) draftMemory.push(stepResult)
+
+// 任务结束
+persistScratchSummary(taskId)
+if (userConfirmed) saveLongTerm(draftMemory)
+else keepUnverified(draftMemory, ttl=7d)</code></pre>
+
+          <div class="key-point warn">
+            <span class="kp-title">记忆不是越多越好</span>
+            错误记忆比没有记忆更糟：它会持续污染后续决策。
+            必须有<strong>置信度、来源、时间戳、冲突消解（新证据覆盖旧结论）</strong>，
+            并允许用户查询/更正/删除。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q10">
+        <div class="q-title">
+          <span class="q-num">Q10</span>
+          <h3>RAG 的完整链路包含哪几步？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            RAG 不是“向量库 + 相似度搜索”两步。生产级 RAG 是一条
+            <strong>离线索引 + 在线检索 + 重排 + 约束生成 + 引用审计</strong> 的流水线。
+          </p>
+
+          <div class="flow">
+            <span class="step">文档采集</span><span class="arrow">→</span>
+            <span class="step">清洗/解析</span><span class="arrow">→</span>
+            <span class="step">切块</span><span class="arrow">→</span>
+            <span class="step">元数据</span><span class="arrow">→</span>
+            <span class="step hot">Embedding</span><span class="arrow">→</span>
+            <span class="step">索引入库</span>
+          </div>
+          <div class="flow">
+            <span class="step">用户 Query</span><span class="arrow">→</span>
+            <span class="step">改写/扩展</span><span class="arrow">→</span>
+            <span class="step hot">混合检索</span><span class="arrow">→</span>
+            <span class="step">过滤(权限/时效)</span><span class="arrow">→</span>
+            <span class="step hot">Rerank</span><span class="arrow">→</span>
+            <span class="step">上下文组装</span><span class="arrow">→</span>
+            <span class="step">生成+引用</span><span class="arrow">→</span>
+            <span class="step">校验/兜底</span>
+          </div>
+
+          <ol style="color:var(--text-2); padding-left:22px;">
+            <li><strong>接入与解析</strong>：PDF/Word/HTML/DB 导出；处理表格、页眉、多栏、扫描件。</li>
+            <li><strong>清洗标准化</strong>：去噪、统一编码、脱敏、保留结构标题链路。</li>
+            <li><strong>切块（Chunking）</strong>：按语义/标题切，带 overlap；表格与代码单独策略。</li>
+            <li><strong>元数据</strong>：source、时间、版本、权限标签、章节路径、doc_id、chunk_id。</li>
+            <li><strong>向量化与索引</strong>：embedding；向量库 + BM25/倒排；可选知识图谱。</li>
+            <li><strong>查询理解</strong>：改写、多路查询（关键词/同义/假设文档 HyDE）、意图识别。</li>
+            <li><strong>召回</strong>：稠密 + 稀疏混合，top-k 取大再精排。</li>
+            <li><strong>重排</strong>：cross-encoder / LLM rerank；去重、去冲突。</li>
+            <li><strong>上下文组装</strong>：压缩、排序、带引用编号，控制证据密度。</li>
+            <li><strong>受约束生成</strong>：只基于证据回答；证据不足则明说不知道。</li>
+            <li><strong>后校验</strong>：引用是否真实命中、数字是否一致、敏感信息过滤。</li>
+            <li><strong>反馈与索引治理</strong>：bad case 回流，版本化重建索引。</li>
+          </ol>
+
+          <div class="key-point">
+            <span class="kp-title">生产里最容易漏的三步</span>
+            权限过滤（否则越权召回）、版本/时效过滤（否则用旧政策回答）、
+            证据不足拒答（否则幻觉披着引用的外衣）。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q11">
+        <div class="q-title">
+          <span class="q-num">Q11</span>
+          <h3>召回不准时，你会从哪几个环节排查？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            先把问题定位到链路中的具体层：是<strong>问题理解错、切块坏、索引旧、检索粗、重排差，还是生成没用上</strong>。
+            不要一上来就换 embedding 模型。
+          </p>
+
+          <table>
+            <thead>
+              <tr><th>排查层</th><th>典型症状</th><th>检查动作</th><th>常见修复</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Query 理解</td>
+                <td>口语/简称/多跳问题查不到</td>
+                <td>看改写前后查询；人工构造金标 query</td>
+                <td>改写、同义扩展、分解多跳、补词表</td>
+              </tr>
+              <tr>
+                <td>文档解析/切块</td>
+                <td>答案在库但检索不到</td>
+                <td>抽查 chunk 是否切碎表格/标题链丢失</td>
+                <td>结构化切块、表格单列、标题上下文增强</td>
+              </tr>
+              <tr>
+                <td>索引与元数据</td>
+                <td>旧版本仍被召回；越权文档出现</td>
+                <td>核对版本、ACL、更新时间</td>
+                <td>增量重建、ACL filter、时间衰减</td>
+              </tr>
+              <tr>
+                <td>召回</td>
+                <td>top-20 都很泛</td>
+                <td>对比 dense / sparse / 混合命中率</td>
+                <td>混合检索、调权重、加同义词/BM25</td>
+              </tr>
+              <tr>
+                <td>重排</td>
+                <td>正确块在 20 内但不在 top-5</td>
+                <td>看 rerank 前后排序变化</td>
+                <td>上 rerank、调阈值、去冗余</td>
+              </tr>
+              <tr>
+                <td>生成利用</td>
+                <td>证据里有答案但最终没引用</td>
+                <td>对比 context 与 final answer</td>
+                <td>指令约束、引用格式、证据位置前移</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="key-point ok">
+            <span class="kp-title">推荐排查流程</span>
+            建 50–200 条“问题 → 金标文档/chunk”小评测集 →
+            算 Recall@k / MRR / nDCG → 分层切片（单跳/多跳/表格/时效）→
+            用坏 case 反推是哪一层。先修数据与切块，再改检索，最后才换模型。
+          </div>
+
+          <div class="key-point warn">
+            <span class="kp-title">经验排序</span>
+            实际项目里，召回问题约一半出在<strong>解析/切块/元数据</strong>，三成出在
+            <strong>查询理解与混合检索</strong>，真正需要换 embedding 的并不总是第一刀。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q12">
+        <div class="q-title">
+          <span class="q-num">Q12</span>
+          <h3>上下文超长时，截断和摘要压缩怎么选？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            截断保速度、摘要保信息密度；关键不是二选一，而是
+            <strong>对不同信息分层采用不同压缩策略</strong>。
+          </p>
+
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>适合截断</h4>
+              <ul>
+                <li>早期、已消费过的中间观察</li>
+                <li>重复工具输出、大段原始日志</li>
+                <li>对后续决策无约束的寒暄/过程</li>
+                <li>延迟敏感路径</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>适合摘要/压缩</h4>
+              <ul>
+                <li>目标、约束、成功标准</li>
+                <li>关键事实与证据 ID</li>
+                <li>已做的决定与原因</li>
+                <li>待办与失败教训</li>
+              </ul>
+            </div>
+          </div>
+
+          <p><strong>推荐分层策略：</strong></p>
+          <ol style="color:var(--text-2); padding-left:22px;">
+            <li><strong>硬保留区</strong>：System、任务目标、用户关键指令、禁止事项——永不截断。</li>
+            <li><strong>状态对象</strong>：把工作进度抽成结构化 <code>task_state</code>（目标/已完成/当前/证据/风险），替代原始对话堆。</li>
+            <li><strong>滚动摘要</strong>：历史每 N 步合并成摘要，保留原消息 ID 供回查。</li>
+            <li><strong>工具结果裁剪</strong>：只回传决策相关字段；长文档检索块做提取式压缩。</li>
+            <li><strong>按相关性淘汰</strong>：与当前子目标无关的旧观察先降级再删除。</li>
+            <li><strong>二次检索</strong>：需要细节时用 trace_id 回捞原文，不占常驻上下文。</li>
+          </ol>
+
+          <pre><code>context_budget = {
+  system_and_policy: "fixed ~1.5k",
+  task_state: "structured ~1k",
+  recent_turns: "full last 6 steps",
+  older_history: "summary ~2k",
+  tool_results: "fit top-k evidence, raw behind trace_id",
+  user_profile: "only relevant fields"
+}</code></pre>
+
+          <div class="key-point danger">
+            <span class="kp-title">不能被压缩掉的东西</span>
+            安全约束、权限边界、用户明确否定的要求、资金/删除类确认状态、
+            以及“当前这个任务到底要交付什么”。这些丢了，Agent 会在压缩后的“失忆状态”下做出更危险的动作。
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ========== PART 4 ========== -->
+    <section class="part" id="part4">
+      <div class="part-head">
+        <div class="part-badge">4</div>
+        <h2>状态与异常</h2>
+      </div>
+      <p class="part-desc">Agent 上线后最贵的不是模型调用，而是失控：死循环、超预算、错误写操作。这一章全部是止损设计。</p>
+
+      <article class="q" id="q13">
+        <div class="q-title">
+          <span class="q-num">Q13</span>
+          <h3>Agent 陷入死循环，怎么发现、怎么止损？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            死循环的本质是<strong>状态无法收敛</strong>：同一动作重复、A↔B 互换、
+            无进展但不停机。发现靠状态监控，止损靠硬预算与动作去重。
+          </p>
+
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>如何发现</h4>
+              <ul>
+                <li>动作指纹连续重复（tool+args hash）</li>
+                <li>状态哈希在窗口内回环</li>
+                <li>K 步内目标完成度为 0</li>
+                <li>同一错误码重复出现</li>
+                <li>每步 token/成本上升但产出下降</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>如何止损</h4>
+              <ul>
+                <li>最大步数 / 最大工具调用硬顶</li>
+                <li>重复动作熔断（N 次相同即停）</li>
+                <li>无进展窗口超时</li>
+                <li>强制换策略或回退计划</li>
+                <li>超阈值自动降级/转人工</li>
+              </ul>
+            </div>
+          </div>
+
+          <pre><code>function detectLoop(history) {
+  const recent = history.slice(-8);
+  const sigs = recent.map(h => hash(h.tool, h.args));
+  if (countMaxConsecutive(sigs) >= 3) return "repeat_action";
+  if (new Set(recent.map(h => h.stateHash)).size <= 2 && recent.length >= 6)
+    return "state_cycle";
+  if (recent.every(h => h.progressDelta === 0)) return "no_progress";
+  return null;
+}
+
+// 止损动作
+if (reason) {
+  log.warn({reason, run_id, step});
+  if (reason === "repeat_action") freezeTool(same_tool);
+  if (attempts >= 1) escalateToPlanner("change strategy");
+  if (attempts >= 2 || budgetCritical()) abortOrHandoff();
+}</code></pre>
+
+          <div class="key-point warn">
+            <span class="kp-title">别只靠模型自觉</span>
+            Prompt 里写“请不要循环”几乎无效。必须在<strong>宿主运行时</strong>做循环检测、
+            步数预算、动作去重和强制中断。模型是不可靠控制器，工程层才是安全带。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q14">
+        <div class="q-title">
+          <span class="q-num">Q14</span>
+          <h3>最大步数、超时时间、Token 预算分别怎么设？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            三者管的是不同资源：<strong>步数管决策次数，超时管用户等待，Token 管成本与上下文</strong>。
+            要分级设置，不要全局一刀切。
+          </p>
+
+          <div class="metric-row">
+            <div class="metric">
+              <div class="m-label">轻任务（查询/单工具）</div>
+              <div class="m-value">3–6 步</div>
+              <div class="m-note">超时 15–30s · Token 预算较小</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">中任务（多工具调研）</div>
+              <div class="m-value">8–15 步</div>
+              <div class="m-note">超时 1–3min · 含检索与整理</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">重任务（复杂执行）</div>
+              <div class="m-value">20–40 步</div>
+              <div class="m-note">异步运行 · 分检查点交付</div>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr><th>预算</th><th>设法</th><th>触顶后行为</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>最大步数</td>
+                <td>按任务类型配置；核心写操作前保留至少 2 步余量</td>
+                <td>输出当前最佳结果或明确未完成，禁止再开新分支</td>
+              </tr>
+              <tr>
+                <td>墙钟超时</td>
+                <td>用户可感知任务 30s/2min/10min 三档；工具级 timeout 更短</td>
+                <td>先尝试收尾摘要，再中止并给可恢复状态</td>
+              </tr>
+              <tr>
+                <td>Token 预算</td>
+                <td>拆成输入上下文预算 + 生成预算 + 工具结果回填预算</td>
+                <td>触发上下文压缩，停止调用大结果工具</td>
+              </tr>
+              <tr>
+                <td>成本预算</td>
+                <td>按用户/租户/任务设 $ 或 token 月/日限额</td>
+                <td>降级到便宜模型或只读模式</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="key-point">
+            <span class="kp-title">设置原则</span>
+            先用线上分布定 P95/P99，而不是拍脑袋。观察
+            <em>步数分布、工具调用分布、token 消耗分布、超时率、提前完成率</em>，
+            再把预算从“经验值”调成“分位数护栏”。预算过紧会频繁早停，过松会放大死循环成本。
+          </div>
+
+          <div class="key-point ok">
+            <span class="kp-title">推荐默认骨架</span>
+            <code>max_steps=15 · wall_timeout=120s · tool_timeout=8–15s · input_ctx=60% · 重复动作=3 次熔断 · 成本上限=任务 SLA 对应值</code>，
+            再按业务覆盖。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q15">
+        <div class="q-title">
+          <span class="q-num">Q15</span>
+          <h3>哪些环节必须留日志，出了问题怎么定位？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            Agent 调试的单位不是“一行堆栈”，而是一次 <strong>run → step → tool_call → model_call</strong> 的全链路轨迹。
+            少一段日志，就少一条定位路径。
+          </p>
+
+          <div class="key-point">
+            <span class="kp-title">必须打点的环节</span>
+            <ol style="margin:6px 0 0; padding-left:18px;">
+              <li>请求入口：user_id、session_id、task_id、run_id、输入快照、策略版本</li>
+              <li>每次模型调用：messages 摘要/hash、tools 装载集、模型参数、输出原文、token/cost、延迟</li>
+              <li>每次工具调用：name、args（脱敏）、幂等键、开始/结束、结果摘要、error_code、trace_id</li>
+              <li>每次校验/门禁：是否通过、拒绝原因、用户确认记录</li>
+              <li>状态变更：plan 更新、memory 读写、预算消耗、循环检测命中</li>
+              <li>终态：成功/失败/转人工/超时，以及最终交付物引用</li>
+            </ol>
+          </div>
+
+          <p><strong>定位方法（从外到内）：</strong></p>
+          <div class="flow">
+            <span class="step">终态失败类型</span><span class="arrow">→</span>
+            <span class="step hot">run 时间线</span><span class="arrow">→</span>
+            <span class="step">失败 step</span><span class="arrow">→</span>
+            <span class="step">model / tool 输入输出</span><span class="arrow">→</span>
+            <span class="step">策略与版本</span><span class="arrow">→</span>
+            <span class="step">复现重放</span>
+          </div>
+
+          <ol style="color:var(--text-2); padding-left:22px;">
+            <li>先看是<strong>编排错、工具错、模型错，还是策略拦截</strong>。</li>
+            <li>用 run_id 拉时间线，找第一个“不符合预期”的 step，而不是只看最后一个报错。</li>
+            <li>对比该 step 的输入上下文是否被压缩/污染（错误记忆、错误工具结果）。</li>
+            <li>在 staging 用固定 seed/固定快照重放；能重放才能回归。</li>
+            <li>把事故 case 自动沉淀为评测集，防止再犯。</li>
+          </ol>
+
+          <div class="key-point warn">
+            <span class="kp-title">日志治理</span>
+            PII/密钥必须脱敏；原始模型输出与工具 payload 可存对象存储，日志里放引用。
+            没有可重放的轨迹，线上问题就只能靠猜。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q16">
+        <div class="q-title">
+          <span class="q-num">Q16</span>
+          <h3>什么情况下必须转到人工？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            转人工不是失败，而是<strong>风险控制的一部分</strong>。原则：
+            <em>不确定性高、不可逆、权限外、价值/合规敏感</em> 时必须停。
+          </p>
+
+          <div class="grid-2">
+            <div class="mini-card">
+              <h4>必须转人工</h4>
+              <ul>
+                <li>不可逆高风险操作（删除、扣款、对外承诺）</li>
+                <li>权限/资质/法律判断</li>
+                <li>用户明确要求人工或表达强烈不满</li>
+                <li>模型置信度低且工具结果互相矛盾</li>
+                <li>连续失败/循环/预算触顶仍未完成</li>
+                <li>涉及人身安全、医疗、金融决策建议</li>
+                <li>数据越权、隐私边界不清</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h4>可不转（Agent 自主）</h4>
+              <ul>
+                <li>只读查询与信息整理</li>
+                <li>可撤销的小额/小范围修改</li>
+                <li>已有明确 SOP 且历史成功率高</li>
+                <li>低价值重复操作</li>
+              </ul>
+            </div>
+          </div>
+
+          <p><strong>转人工也要交接好：</strong></p>
+          <ul style="color:var(--text-2); padding-left:22px;">
+            <li>带上下文：用户意图、已尝试步骤、关键证据、当前卡点、建议选项</li>
+            <li>带状态：可恢复 checkpoint，人工处理后能继续，而不是重头再来</li>
+            <li>带策略：SLA、通知渠道、升级路径</li>
+          </ul>
+
+          <div class="key-point ok">
+            <span class="kp-title">产品形态建议</span>
+            默认“Agent 建议 + 人确认执行”比“全自动写操作”更稳。
+            对高风险动作，把确认做成结构化审批（改什么、影响谁、是否可撤销），而不是一句“确定吗？”。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q17">
+        <div class="q-title">
+          <span class="q-num">Q17</span>
+          <h3>模型产生幻觉、导致错误操作，怎么拦截？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            幻觉拦截不能只靠 prompt。要建立<strong>从事实来源、执行门禁、到事后审计</strong>的多层防线，
+            目标是把“错误文本”挡在“错误副作用”之前。
+          </p>
+
+          <div class="key-point danger">
+            <span class="kp-title">核心认知</span>
+            生成阶段允许不确定，<strong>执行阶段不允许不确定</strong>。
+            宁可拒绝执行/要求补充，也不要让幻觉变成真实世界的错误。
+          </div>
+
+          <table>
+            <thead>
+              <tr><th>层</th><th>手段</th><th>拦截什么</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>来源约束</td>
+                <td>RAG 证据、工具真值优先；无证据不编造 ID/金额/政策</td>
+                <td>事实性幻觉进入决策</td>
+              </tr>
+              <tr>
+                <td>结构化输出</td>
+                <td>tool call schema 限制动作空间</td>
+                <td>自由发挥出非法动作</td>
+              </tr>
+              <tr>
+                <td>参数校验</td>
+                <td>类型/范围/存在性/权限一致性</td>
+                <td>编造订单号、错误目标</td>
+              </tr>
+              <tr>
+                <td>策略引擎</td>
+                <td>写操作白名单、双人确认、金额阈值、速率限制</td>
+                <td>危险自动执行</td>
+              </tr>
+              <tr>
+                <td>二次验证</td>
+                <td>独立 checker / 工具回读 / dry-run</td>
+                <td>“说做完了但其实没做”</td>
+              </tr>
+              <tr>
+                <td>审计回放</td>
+                <td>全轨迹、证据链、可撤销操作日志</td>
+                <td>事后无法归因与追责</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <pre><code>// 执行前门禁示例
+if (action.sideEffect === "write") {
+  if (!action.evidenceRefs.every(validEvidence)) reject("no_evidence");
+  if (!policy.allows(action, user)) reject("forbidden");
+  if (action.amount > THRESHOLD) requireHumanApproval(action);
+  if (!await dryRunOk(action)) reject("dry_run_failed");
+  const receipt = await execute(action, { undoable: true });
+  await verifyEffect(receipt); // 回读确认，而不是相信模型说成功
+}</code></pre>
+
+          <div class="key-point ok">
+            <span class="kp-title">可撤销性优先</span>
+            尽量把写操作设计成 soft-delete、草稿态、可补偿事务。
+            无法撤销的动作（发邮件、扣款、对外发布）必须更高确认级别。能 undo 的系统，幻觉的爆炸半径才可控。
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ========== PART 5 ========== -->
+    <section class="part" id="part5">
+      <div class="part-head">
+        <div class="part-badge">5</div>
+        <h2>评估与上线</h2>
+      </div>
+      <p class="part-desc">没有评测的 Agent 只是在赌博。这一章覆盖无标注评估、指标统计、回归、成本优化与灰度回滚。</p>
+
+      <article class="q" id="q18">
+        <div class="q-title">
+          <span class="q-num">Q18</span>
+          <h3>没有标注数据，怎么评估 Agent 的效果？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            无标注时不要追求一个漂亮总分，而要构建
+            <strong>“可观测代理指标 + LLM 评审 + 小规模人工抽检 + 对抗用例”</strong> 的组合评估。
+          </p>
+
+          <ol style="color:var(--text-2); padding-left:22px;">
+            <li><strong>规则可验证指标</strong>：工具是否调用成功、参数是否合法、是否在步数内完成、是否引用证据、是否违规越权。</li>
+            <li><strong>任务完成代理指标</strong>：关键字段是否产出、状态是否变为终态、下游系统是否有预期副作用。</li>
+            <li><strong>LLM-as-Judge</strong>：给清晰 rubric（正确性/完整性/忠实性/格式），固定 judge 模型与温度；与人工一致性先校准。</li>
+            <li><strong>成对比较</strong>：新旧版本 side-by-side，比绝对分更稳。</li>
+            <li><strong>人工抽样</strong>：每日/每版抽 20–50 条，优先抽失败与高风险。</li>
+            <li><strong>回放集</strong>：把线上 bad case 自动沉淀，持续回归。</li>
+            <li><strong>压力与对抗</strong>：模糊指令、矛盾要求、缺关键信息、诱导越权、超长噪声。</li>
+          </ol>
+
+          <div class="key-point">
+            <span class="kp-title">无标注阶段的最小可行评估包</span>
+            ① 30 条黄金任务（人工写成功条件）<br>
+            ② 20 条必须拒绝/转人工的红队用例<br>
+            ③ 自动指标看板（成功率、工具错误率、超时率、成本、步数）<br>
+            ④ LLM 评审 + 每周 30 条人工校准
+          </div>
+
+          <div class="key-point warn">
+            <span class="kp-title">注意 LLM 评审偏差</span>
+            偏好长答案、偏好更礼貌、被格式影响。要固定 rubric、盲评、
+            定期用人工一致性校准（Cohen’s kappa），judge 漂移要换版本并重测。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q19">
+        <div class="q-title">
+          <span class="q-num">Q19</span>
+          <h3>任务成功率和工具调用准确率怎么统计？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            先定义清楚分子分母，再谈提升。<strong>任务成功率看交付物，工具准确率看过程质量</strong>，
+            两者不能混成一个分。
+          </p>
+
+          <table>
+            <thead>
+              <tr><th>指标</th><th>定义建议</th><th>统计口径</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>任务成功率（Task Success Rate）</td>
+                <td>满足任务验收条件的 run 数 / 总 run 数</td>
+                <td>按任务类型分层；区分“完全成功 / 部分成功 / 失败 / 转人工”</td>
+              </tr>
+              <tr>
+                <td>工具选择准确率</td>
+                <td>选择正确工具的次数 / 需要工具决策的步数</td>
+                <td>金标：人工标注或规则推导</td>
+              </tr>
+              <tr>
+                <td>工具参数准确率</td>
+                <td>参数通过校验且语义正确的调用 / 总调用</td>
+                <td>把 schema 校验失败单独拆出</td>
+              </tr>
+              <tr>
+                <td>工具执行成功率</td>
+                <td>返回 ok 的调用 / 总调用</td>
+                <td>含超时、依赖故障，不等于模型选错</td>
+              </tr>
+              <tr>
+                <td>一次通过率</td>
+                <td>无纠错重试即成功 / 总成功</td>
+                <td>衡量稳定性与成本效率</td>
+              </tr>
+              <tr>
+                <td>人工接管率 / 返工率</td>
+                <td>需人工介入或返工的比例</td>
+                <td>产品健康度关键项</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <pre><code>task_success_rate = count(run.status == "SUCCESS") / count(runs)
+
+tool_call_acc = (
+  tool_selected_correct AND args_valid
+) / total_tool_decision_steps
+
+// 分层报表
+by_task_type, by_user_segment, by_tool_group,
+by_complexity(steps>=8?), by_time_window, by_prompt_version</code></pre>
+
+          <div class="key-point ok">
+            <span class="kp-title">统计细节</span>
+            要记录分母中的“无需工具任务”；部分成功给权重（0.3/0.7）时必须在报表注明；
+            同一用户并发任务去重；对自动重试不要把 1 个任务算成多次失败。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q20">
+        <div class="q-title">
+          <span class="q-num">Q20</span>
+          <h3>上线前要做哪些回归测试？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            回归测试要覆盖<strong>正确性、稳定性、安全性、性能、兼容性</strong>五类，
+            且必须自动化进 CI，而不是上线前手工点几条。
+          </p>
+
+          <ul class="checklist">
+            <li><strong>黄金任务集回归</strong>：核心 30–100 条任务，成功率不得下降超阈值。</li>
+            <li><strong>工具契约测试</strong>：mock + 真实沙箱各一套；参数边界、超时、4xx/5xx、空结果。</li>
+            <li><strong>坏 JSON / 乱序 / 截断模型输出</strong> 的解析与重试路径。</li>
+            <li><strong>循环与预算</strong>：构造会重复调用的用例，验证步数熔断、超时中断、成本上限。</li>
+            <li><strong>安全与权限</strong>：越权读写、提示注入、数据外传、敏感信息脱敏。</li>
+            <li><strong>高风险操作门禁</strong>：未确认不执行、可撤销、幂等、重复提交。</li>
+            <li><strong>RAG 忠实性</strong>：证据不足拒答、引用可追溯、旧版本不被召回。</li>
+            <li><strong>状态恢复</strong>：进程中断后 checkpoint 恢复、重放一致性。</li>
+            <li><strong>性能回归</strong>：P50/P95 延迟、token 成本、并发吞吐。</li>
+            <li><strong>多租户隔离</strong>：记忆/缓存/向量库不能串用户。</li>
+            <li><strong>兼容性</strong>：模型供应商降级、工具版本切换、功能开关回退。</li>
+            <li><strong>评测集防泄漏</strong>：不要把测试题塞进长期记忆污染评估。</li>
+          </ul>
+
+          <div class="key-point">
+            <span class="kp-title">发布门禁示例</span>
+            红线（必须 100%）：越权、误删、未确认写操作、密钥泄露。<br>
+            质量线：核心任务成功率降幅 < 2pp；P95 延迟增幅 < 15%；成本增幅 < 10%。<br>
+            观察线：工具错误率、人工接管率、用户负反馈。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q21">
+        <div class="q-title">
+          <span class="q-num">Q21</span>
+          <h3>成本和延迟怎么优化，先动哪一块？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            先测量再优化。通常<strong>最大收益来自减少无效步数与缩小上下文，而不是直接换便宜模型</strong>。
+            延迟优化则优先打掉串行等待和超大工具结果。
+          </p>
+
+          <div class="key-point ok">
+            <span class="kp-title">优化顺序（经验值）</span>
+            <ol style="margin:6px 0 0; padding-left:18px;">
+              <li><strong>砍无效循环与重复工具调用</strong>（省钱又省时）</li>
+              <li><strong>上下文治理</strong>：压缩、去重、工具结果裁剪</li>
+              <li><strong>模型分级</strong>：路由/抽取用小模型，复杂推理用大模型</li>
+              <li><strong>缓存</strong>：工具结果缓存、检索缓存、确定性步骤结果缓存</li>
+              <li><strong>并行化</strong>：独立工具调用并发；检索与规划并行</li>
+              <li><strong>蒸馏与短提示</strong>：系统提示瘦身、few-shot 精选</li>
+              <li><strong>批处理与异步</strong>：非实时任务离线跑</li>
+            </ol>
+          </div>
+
+          <table>
+            <thead>
+              <tr><th>杠杆</th><th>成本影响</th><th>延迟影响</th><th>风险</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>减少步数</td><td>高</td><td>高</td><td>可能过早收敛</td></tr>
+              <tr><td>上下文压缩</td><td>高</td><td>中</td><td>丢关键约束</td></tr>
+              <tr><td>小模型路由</td><td>高</td><td>中</td><td>准确率下降</td></tr>
+              <tr><td>缓存</td><td>中高</td><td>高</td><td>时效/个性化不一致</td></tr>
+              <tr><td>并行工具</td><td>低</td><td>高</td><td>竞态与依赖错误</td></tr>
+              <tr><td>换供应商</td><td>中</td><td>中</td><td>行为漂移，需全量回归</td></tr>
+            </tbody>
+          </table>
+
+          <div class="key-point warn">
+            <span class="kp-title">先看的四张图</span>
+            ① 每成功任务的 token/步数分布 ② 工具耗时瀑布图 ③ 模型调用输入 token 构成
+            ④ 失败重试带来的放大系数（attempted/successful）。
+          </div>
+        </div>
+      </article>
+
+      <article class="q" id="q22">
+        <div class="q-title">
+          <span class="q-num">Q22</span>
+          <h3>灰度上线和回滚方案怎么设计？</h3>
+        </div>
+        <div class="answer">
+          <p>
+            Agent 比普通服务更需要灰度，因为失败模式隐蔽且有副作用。
+            灰度对象不只是“流量百分比”，还包括<strong>任务类型、风险等级、模型版本、工具版本、提示词版本</strong>。
+          </p>
+
+          <p><strong>灰度策略：</strong></p>
+          <ol style="color:var(--text-2); padding-left:22px;">
+            <li><strong>影子模式（Shadow）</strong>：新版本只并行推理不执行副作用，对比旧版本输出。</li>
+            <li><strong>内部/白名单</strong>：员工与友好客户，写操作仍人工确认。</li>
+            <li><strong>按任务风险切片</strong>：先放只读任务，再放可撤销写，最后放高风险。</li>
+            <li><strong>按用户比例扩量</strong>：1% → 5% → 25% → 50% → 100%，每阶段设观察期。</li>
+            <li><strong>功能开关</strong>：提示词、工具集、模型、记忆策略均可独立回退。</li>
+          </ol>
+
+          <div class="flow">
+            <span class="step">Shadow</span><span class="arrow">→</span>
+            <span class="step">白名单</span><span class="arrow">→</span>
+            <span class="step">1% 读任务</span><span class="arrow">→</span>
+            <span class="step">5–25% 扩量</span><span class="arrow">→</span>
+            <span class="step">写任务灰度</span><span class="arrow">→</span>
+            <span class="step hot">全量</span>
+          </div>
+
+          <p><strong>回滚设计：</strong></p>
+          <ul style="color:var(--text-2); padding-left:22px;">
+            <li><strong>秒级回滚</strong>：配置/开关切回旧 prompt、旧模型路由、旧工具版本。</li>
+            <li><strong>任务级回滚</strong>：失败 run 可从 checkpoint 用旧版本续跑或重跑。</li>
+            <li><strong>副作用补偿</strong>：写操作具备 undo/补偿任务；资金与通知走对账。</li>
+            <li><strong>数据回滚边界</strong>：记忆写入要有版本与删除通道，避免坏结论长期污染。</li>
+          </ul>
+
+          <div class="key-point danger">
+            <span class="kp-title">自动熔断条件（任一触发即降级/回滚）</span>
+            成功率骤降、错误工具调用率突增、高风险误操作 > 0、
+            成本超预算、P95 延迟超 SLA、人工接管率暴涨、安全审计告警。
+          </div>
+
+          <div class="key-point ok">
+            <span class="kp-title">上线检查清单</span>
+            <ul style="margin:6px 0 0; padding-left:18px;">
+              <li>评测门禁通过，红线项 0 漏</li>
+              <li>指标看板与告警已就绪</li>
+              <li>回滚开关演练过（真的切一次）</li>
+              <li>值班/升级路径与话术就绪</li>
+              <li>用户可感知失败的反馈入口可用</li>
+              <li>run 轨迹可回放、可审计</li>
+            </ul>
+          </div>
+
+          <p>
+            最后一条经验：<strong>把“可回滚”当成一等功能来设计</strong>，
+            而不是出事后再补。能快速回滚的 Agent 团队，才敢持续迭代；
+            不能回滚的团队，只能停更或祈祷。
+          </p>
+        </div>
+      </article>
+    </section>
+
+    <footer>
+      <div>Agent 工程深度解析 · 22 题 · 深色主题手册</div>
+      <div>覆盖：编排范式 / 工具链路 / 记忆检索 / 异常治理 / 评估上线</div>
+    </footer>
+  </main>
+</div>
+</body>
+</html>
